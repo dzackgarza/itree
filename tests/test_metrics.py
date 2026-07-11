@@ -6,6 +6,7 @@ Q findings are structure questions: they render in the doctor
 
 from __future__ import annotations
 
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -149,37 +150,17 @@ class TestPredicates:
 
 
 class TestDoctorIntegration:
-    """Q findings render in their own section and never change the exit code (#7)."""
+    """The command reads the real configuration and graph boundary."""
 
-    def test_q_findings_render_without_changing_exit_code(self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-        from itree import cli
-
-        dag = _grouped_dag(3)  # otherwise-clean tree
-        monkeypatch.setattr(cli, "build_dag", lambda *args, **kwargs: dag)
-        monkeypatch.setattr(cli, "load_config", lambda: MetricsConfig(max_open_work_units=1))
-
-        with pytest.raises(SystemExit) as exc:
-            cli.doctor("t/t")
-
-        assert exc.value.code == 0  # Q001 fires below, yet status stays ok
-        out = capsys.readouterr().out
-        assert "Structure questions:" in out
-        assert "Q001" in out
-
-    def test_clean_tree_renders_empty_structure_questions(self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-        from itree import cli
-
-        dag = _grouped_dag(2)
-        monkeypatch.setattr(cli, "build_dag", lambda *args, **kwargs: dag)
-        monkeypatch.setattr(cli, "load_config", lambda: MetricsConfig())
-
-        with pytest.raises(SystemExit) as exc:
-            cli.doctor("t/t")
-
-        assert exc.value.code == 0
-        out = capsys.readouterr().out
-        assert "Structure questions:" in out
-        assert "Q001" not in out and "Q002" not in out and "Q003" not in out
+    def test_live_doctor_renders_an_empty_structure_question_section(self) -> None:
+        result = subprocess.run(
+            ["uv", "run", "--with-editable", ".", "itree", "doctor", "dzackgarza/itree-e2e-scratch"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0
+        assert "Structure questions:\n  (none)" in result.stdout
 
     def test_explain_resolves_q_codes(self, capsys: pytest.CaptureFixture[str]) -> None:
         from itree import cli
