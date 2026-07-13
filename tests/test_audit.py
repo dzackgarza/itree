@@ -16,12 +16,12 @@ expected to fail until ``src/itree/audit.py`` exists.
 
 from __future__ import annotations
 
-from itree.models import GithubIssue, IssueState, RepoDag, RepoRef
 from itree.audit import (
-    detect_role_contradictions,
-    detect_label_conflicts,
     audit_completion_contracts,
+    detect_label_conflicts,
+    detect_role_contradictions,
 )
+from itree.models import GithubIssue, IssueState, RepoDag, RepoRef
 
 
 def _repo_ref() -> RepoRef:
