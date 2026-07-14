@@ -22,18 +22,31 @@ from .validate import DIAGNOSTIC_CATALOG
 CONFIG_PATH = Path.home() / ".config" / "itree" / "config.toml"
 
 
-class MetricsConfig(BaseModel):
-    """Knobs for the Q-code predicates, from ~/.config/itree/config.toml."""
+class ItreeConfig(BaseModel):
+    """All itree configuration from ~/.config/itree/config.toml.
+
+    Includes proportionality metrics knobs (Q-codes), deferral policy,
+    and completion-contract audit policy.  Repository-level policy may
+    override these defaults; user-global config is the fallback.
+    """
 
     model_config = ConfigDict(frozen=True)
 
+    # Proportionality metrics (Q001-Q003)
     max_open_work_units: int = 8
     loc_per_work_unit: int = 400
     flat_children_ratio: float = 0.5
     flat_min_children: int = 6
+    # Deferral policy (#19)
     deferral_label: str = "deferred"
+    # Completion-contract audit policy (#41)
     decomposition_label: str = ""
     derived_state_labels: tuple[str, ...] = ()
+
+
+# Backwards compatibility: MetricsConfig is now an alias for ItreeConfig
+# so existing imports continue to work.
+MetricsConfig = ItreeConfig
 
 
 class PresentCodeSize(BaseModel):

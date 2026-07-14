@@ -4,7 +4,14 @@ import re
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    field_validator,
+    model_validator,
+)
 
 IssueNumber = Annotated[int, Field(gt=0)]
 GithubIssueId = Annotated[int, Field(gt=0)]
@@ -81,10 +88,14 @@ class IssueRef(BaseModel):
         Raises:
             ValueError: If the format is invalid.
         """
-        m = re.fullmatch(r"(?P<owner>[^/\s#]+)/(?P<repo>[^/\s#]+)#(?P<number>[1-9]\d*)", raw)
+        m = re.fullmatch(
+            r"(?P<owner>[^/\s#]+)/(?P<repo>[^/\s#]+)#(?P<number>[1-9]\d*)", raw
+        )
         if not m:
             raise ValueError(f"expected OWNER/REPO#NUMBER, got {raw!r}")
-        return cls(repo_ref=RepoRef(owner=m["owner"], repo=m["repo"]), number=int(m["number"]))
+        return cls(
+            repo_ref=RepoRef(owner=m["owner"], repo=m["repo"]), number=int(m["number"])
+        )
 
     @property
     def slug(self) -> str:
@@ -126,9 +137,13 @@ class MilestoneTitle(RootModel[str]):
     @model_validator(mode="before")
     @classmethod
     def _normalize(cls, raw: object) -> object:
-        assert isinstance(raw, str), f"milestone title must be text; found type={type(raw).__name__}; fix the CLI value or GitHub response parser"
+        assert isinstance(raw, str), (
+            f"milestone title must be text; found type={type(raw).__name__}; fix the CLI value or GitHub response parser"
+        )
         normalized = raw.strip()
-        assert normalized, "milestone title must contain non-whitespace text; fix the CLI title"
+        assert normalized, (
+            "milestone title must contain non-whitespace text; fix the CLI title"
+        )
         return normalized
 
     @classmethod
@@ -231,7 +246,9 @@ class MilestoneEffect(BaseModel):
             MilestoneEffectKind.create_ledger,
             MilestoneEffectKind.attach_ledger,
             MilestoneEffectKind.assign_ledger,
-        ), f"untargeted milestone effect must not name a work unit; found={self.kind}; fix preflight"
+        ), (
+            f"untargeted milestone effect must not name a work unit; found={self.kind}; fix preflight"
+        )
         return self
 
 
@@ -246,7 +263,9 @@ class WorkUnitMilestoneEffect(MilestoneEffect):
             MilestoneEffectKind.attach_work_unit,
             MilestoneEffectKind.replace_work_unit_parent,
             MilestoneEffectKind.assign_work_unit,
-        ), f"work-unit milestone effect must name a targeted operation; found={self.kind}; ref={self.ref.slug}; fix preflight"
+        ), (
+            f"work-unit milestone effect must name a targeted operation; found={self.kind}; ref={self.ref.slug}; fix preflight"
+        )
         return self
 
 
@@ -361,7 +380,9 @@ class MilestoneExecutionProgress(BaseModel):
 
     @model_validator(mode="after")
     def _coherent_cursor(self) -> Self:
-        assert self.effects, "milestone execution requires at least one planned effect; fix preflight"
+        assert self.effects, (
+            "milestone execution requires at least one planned effect; fix preflight"
+        )
         assert 0 <= self.cursor < len(self.effects), (
             f"milestone execution cursor must identify the current effect; cursor={self.cursor}; effect_count={len(self.effects)}; fix orchestration"
         )
@@ -387,7 +408,9 @@ class MilestoneExecutionProgress(BaseModel):
         return self.effects[self.cursor + 1 :]
 
     def confirm(self, effect: PlannedMilestoneEffect) -> MilestoneExecutionProgress:
-        assert effect == self.current, f"confirmed effect must be the current planned effect; current={self.current}; found={effect}; fix orchestration ordering"
+        assert effect == self.current, (
+            f"confirmed effect must be the current planned effect; current={self.current}; found={effect}; fix orchestration ordering"
+        )
         next_cursor = self.cursor + 1
         assert next_cursor < len(self.effects), (
             f"final effect completes execution and must produce success instead of another progress cursor; effect={effect}; fix orchestration completion"
@@ -576,7 +599,11 @@ class MoveRequest(BaseModel):
         """Validate move request constraints: before/after mutual exclusivity, same repo, not self."""
         if self.before is not None and self.after is not None:
             raise ValueError("use either --before or --after, not both")
-        refs = [self.child, self.parent, *(r for r in [self.before, self.after] if r is not None)]
+        refs = [
+            self.child,
+            self.parent,
+            *(r for r in [self.before, self.after] if r is not None),
+        ]
         if any(not self.parent.same_repo(r) for r in refs):
             raise ValueError("move arguments must be in the same repository")
         if self.child.number == self.parent.number:
@@ -627,14 +654,20 @@ class RepoDag(BaseModel):
         issue_numbers = set(self.issues)
         unknown_parents = sorted(set(self.children_of) - issue_numbers)
         if unknown_parents:
-            raise ValueError(f"children_of has parents absent from issues: {unknown_parents}")
+            raise ValueError(
+                f"children_of has parents absent from issues: {unknown_parents}"
+            )
 
         full_children_of: dict[int, tuple[int, ...]] = {}
         for number in sorted(issue_numbers):
             children = self.children_of[number] if number in self.children_of else ()
-            unknown_children = [child for child in children if child not in issue_numbers]
+            unknown_children = [
+                child for child in children if child not in issue_numbers
+            ]
             if unknown_children:
-                raise ValueError(f"children_of[{number}] has children absent from issues: {unknown_children}")
+                raise ValueError(
+                    f"children_of[{number}] has children absent from issues: {unknown_children}"
+                )
             full_children_of[number] = tuple(children)
         object.__setattr__(self, "children_of", full_children_of)
 
@@ -653,7 +686,9 @@ class RepoDag(BaseModel):
     def roots(self) -> tuple[GithubIssue, ...]:
         """Issues that are not sub-issues of any other issue."""
         parents = self.parent_of
-        return tuple(issue for num, issue in sorted(self.issues.items()) if num not in parents)
+        return tuple(
+            issue for num, issue in sorted(self.issues.items()) if num not in parents
+        )
 
     @property
     def orphans(self) -> tuple[GithubIssue, ...]:
@@ -668,7 +703,9 @@ class RepoDag(BaseModel):
 
         reachable: set[int] = set()
         self._collect_reachable(primary_root_num, reachable)
-        return tuple(issue for num, issue in sorted(self.issues.items()) if num not in reachable)
+        return tuple(
+            issue for num, issue in sorted(self.issues.items()) if num not in reachable
+        )
 
     def _collect_reachable(self, number: int, out: set[int]) -> None:
         """DFS from ``number`` marking all reachable nodes via the adjacency list."""
@@ -695,6 +732,14 @@ class Finding(BaseModel):
     agent_instruction: str | None = None
     remediation: list[str]
     suggested_commands: list[str] = []
+    # Typed witness fields for completion-contract findings (itree#41).
+    # Populated by audit functions; None for non-contract findings.
+    origin: IssueRef | None = None
+    owner: IssueRef | None = None
+    path: tuple[IssueRef, ...] = ()
+    obligation_kind: str | None = None
+    evidence_disposition: str | None = None
+    unresolved_burden: str | None = None
 
 
 class PresentReportRef(BaseModel):

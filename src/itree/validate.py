@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from typing import NotRequired, TypedDict
 
 import networkx as nx
@@ -272,16 +271,22 @@ DIAGNOSTIC_CATALOG: dict[str, DiagnosticDetails] = {
         "title": "false_green_closure",
         "severity": "error",
         "ideal_model": (
-            "Closing an issue discharges its implementation obligation. Moving implementation to a later issue transfers the unresolved obligation; it never discharges it."
+            "Closing an issue discharges its implementation obligation. "
+            "A contract declaration with evidence='routes' or 'narrows' "
+            "transfers the unresolved obligation; it never discharges it. "
+            "The ownership chain is followed recursively to the current owner."
         ),
         "meaning": (
-            "A closed issue transferred an implementation obligation to a later "
-            "issue that is still open. The original closure is a false green: "
-            "the implementation named by the original contract never occurred."
+            "A closed issue has an implementation contract declaration whose "
+            "owner is still open and whose evidence disposition is not "
+            "'discharges'. The ownership chain is reported with the full "
+            "recursive path from origin to current owner."
         ),
         "remediation": [
             "A. Reopen the closed issue until the implementation obligation is discharged.",
-            "B. If the transfer is legitimate, update the original issue's acceptance criteria to reflect the transfer and keep the issue open until the target issue closes.",
+            "B. If the transfer is complete, update the declaration's evidence "
+            "to 'discharges' and close the owner issue.",
+            "C. Follow the ownership chain to verify every hop is legitimate.",
         ],
         "maintenance": ERROR_MAINTENANCE,
     },
@@ -289,17 +294,24 @@ DIAGNOSTIC_CATALOG: dict[str, DiagnosticDetails] = {
         "title": "no_executable_descendants",
         "severity": "error",
         "ideal_model": (
-            "A grouping referenced by an active completion contract leads to executable work units before the contract counts it as implemented."
+            "A grouping required by a completion contract declaration has "
+            "descendants that own and discharge implementation obligations. "
+            "The deferral label suppresses W030 (stale shelf) but does not "
+            "suppress E017 when an active or closed contract requires the grouping."
         ),
         "meaning": (
-            "A grouping issue with no work-unit descendants is required by a "
-            "completion contract. Traversal will never execute the required "
-            "implementation through this grouping."
+            "A grouping issue with no implementation-owning descendants is "
+            "required by a contract declaration (via 'requires' or 'owner'). "
+            "Traversal will never execute the required implementation through "
+            "this grouping. The deferral label does not suppress this finding."
         ),
         "remediation": [
-            "A. Decompose the grouping into executable work units.",
-            "B. If the grouping is an intentional deferred shelf, label it with your configured deferral label.",
-            "C. Remove the reference from the contract if the grouping is no longer needed.",
+            "A. Decompose the grouping into work units with implementation "
+            "contract declarations (kind='implementation', evidence='discharges').",
+            "B. Remove the 'requires' or 'owner' reference from the declaring "
+            "contract if the grouping is no longer needed.",
+            "C. The deferral label suppresses W030 (stale shelf) only; it does "
+            "not discharge the contract requirement.",
         ],
         "maintenance": ERROR_MAINTENANCE,
     },
@@ -307,14 +319,17 @@ DIAGNOSTIC_CATALOG: dict[str, DiagnosticDetails] = {
         "title": "role_contradiction",
         "severity": "warning",
         "ideal_model": (
-            "A grouping issue's structural role and its body declaration agree: groupings group, work units implement."
+            "A grouping issue's structural role and its contract declaration "
+            "agree: groupings group, work units implement."
         ),
         "meaning": (
-            "A grouping issue's body declares it a work-unit leaf, contradicting its structural role as a grouping."
+            "A grouping issue has a contract declaration with kind='implementation' "
+            "and no 'requires', contradicting its structural role as a grouping."
         ),
         "remediation": [
-            "A. Remove the work-unit leaf declaration from the grouping issue body.",
-            "B. If the issue is truly a work unit, convert it from a grouping title to a plain work-unit title.",
+            "A. Remove the implementation declaration from the grouping issue body.",
+            "B. If the issue is truly a work unit, convert it from a grouping "
+            "title to a plain work-unit title.",
         ],
         "maintenance": WARNING_MAINTENANCE,
     },
@@ -356,12 +371,14 @@ DIAGNOSTIC_CATALOG: dict[str, DiagnosticDetails] = {
         "title": "audit_revalidation",
         "severity": "question",
         "meaning": (
-            "A closed broad-scope audit declared a later owner for future cases. The previously closed audit may need revalidation when the new owner lands new case families."
+            "A closed issue with an audit-type contract declaration (kind='audit') "
+            "has 'revalidate_on' refs pointing to open issues. The previously "
+            "closed audit may need revalidation for the new case family."
         ),
         "remediation": [
-            "1. Review the closed audit's conclusions against the new case family.",
-            "2. Reopen the audit if its conclusions no longer hold for the new cases.",
-            "3. If the audit's scope remains valid, no action is needed.",
+            "1. Review the closed audit's conclusions against the open revalidate_on issues.",
+            "2. Reopen the audit if its conclusions no longer hold.",
+            "3. If the audit's scope remains valid, remove the revalidate_on refs.",
         ],
     },
 }
@@ -399,49 +416,13 @@ def issue_only_dag(dag: RepoDag) -> RepoDag:
     )
 
 
-def parse_milestone_ledger_name(title: str) -> str | None:
-    m = re.match(r"(?i)^milestone:\s*(?P<name>.+)$", title)
-    if m:
-        return m.group("name").strip()
-    return None
-
-
-def is_backlog_ledger(title: str) -> bool:
-    return title.lower().startswith("backlog")
-
-
-def is_root_ledger(title: str) -> bool:
-    return title.lower().startswith("ledger:")
-
-
-def is_roadmap_issue(title: str) -> bool:
-    return title.lower().startswith("roadmap:")
-
-
-def is_phase_issue(title: str) -> bool:
-    return title.lower().startswith("phase:")
-
-
-def is_grouping_issue(title: str) -> bool:
-    return (
-        is_root_ledger(title)
-        or parse_milestone_ledger_name(title) is not None
-        or is_backlog_ledger(title)
-        or is_roadmap_issue(title)
-        or is_phase_issue(title)
-    )
-
-
-def lacks_acceptance_criteria(body: str | None) -> bool:
-    if not body:
-        return True
-    body_lower = body.lower()
-    return not (
-        "done when" in body_lower
-        or "done criteria" in body_lower
-        or "acceptance criteria" in body_lower
-        or "acceptance" in body_lower
-    )
+from .predicates import (
+    is_backlog_ledger,
+    is_grouping_issue,
+    is_root_ledger,
+    lacks_acceptance_criteria,
+    parse_milestone_ledger_name,
+)
 
 
 def first_open_work_unit(root: TreeNode, dag: RepoDag | None = None) -> TreeNode | None:
@@ -490,14 +471,25 @@ def find_root_ledger_candidates(dag: RepoDag) -> list[int]:
 ROOT_STATUS_CODES = ("E001", "E002", "E004")
 
 
-def repo_health(dag: RepoDag, deferral_label: str = "deferred") -> RepoHealth:
+def repo_health(
+    dag: RepoDag,
+    deferral_label: str = "deferred",
+    decomposition_label: str = "",
+    derived_state_labels: tuple[str, ...] = (),
+) -> RepoHealth:
     """Condense a repo's issue DAG into one account-scan health digest.
 
     Config is read at the CLI command boundary (once per invocation) and the
-    resolved deferral_label is passed in, so a concurrent account scan does not
-    re-read config once per repo.
+    resolved policy fields are passed in, so a concurrent account scan does not
+    re-read config once per repo.  All policy fields are passed consistently
+    with ``doctor`` so ``scan`` and ``doctor`` produce the same warnings.
     """
-    report = generate_doctor_report(dag, deferral_label=deferral_label)
+    report = generate_doctor_report(
+        dag,
+        deferral_label=deferral_label,
+        decomposition_label=decomposition_label,
+        derived_state_labels=derived_state_labels,
+    )
     codes = {f.code for f in report.findings}
     root_status = next((code for code in ROOT_STATUS_CODES if code in codes), "ok")
     return RepoHealth(
@@ -971,8 +963,7 @@ def generate_doctor_report(
 
     # Completion-contract audit: detect false-green closure, non-monotone
     # completion, role contradictions, and label conflicts.  These run
-    # on the full DAG regardless of tree acyclicity — a cyclic parentage
-    # graph does not prevent body-based transfer detection.
+    # on the full DAG regardless of tree acyclicity.
     from .audit import (
         audit_completion_contracts,
         detect_label_conflicts,
@@ -980,44 +971,33 @@ def generate_doctor_report(
     )
 
     audit_findings: list[Finding] = []
-    for cf in detect_role_contradictions(dag):
+
+    def _cf_to_finding(cf) -> Finding:
+        """Convert a CompletionFinding to a Finding, preserving typed witness fields."""
         details = DIAGNOSTIC_CATALOG[cf.code]
-        audit_findings.append(
-            Finding(
-                code=cf.code,
-                severity=details["severity"],
-                title=details["title"],
-                evidence=list(cf.evidence),
-                meaning=details["meaning"],
-                remediation=details["remediation"],
-            )
+        return Finding(
+            code=cf.code,
+            severity=details["severity"],
+            title=details["title"],
+            evidence=list(cf.evidence),
+            meaning=details["meaning"],
+            remediation=details["remediation"],
+            origin=cf.origin,
+            owner=cf.owner,
+            path=cf.path,
+            obligation_kind=cf.obligation_kind,
+            evidence_disposition=cf.evidence_disposition,
+            unresolved_burden=cf.unresolved_burden,
         )
+
+    for cf in detect_role_contradictions(dag):
+        audit_findings.append(_cf_to_finding(cf))
 
     for cf in detect_label_conflicts(dag, decomposition_label, derived_state_labels):
-        details = DIAGNOSTIC_CATALOG[cf.code]
-        audit_findings.append(
-            Finding(
-                code=cf.code,
-                severity=details["severity"],
-                title=details["title"],
-                evidence=list(cf.evidence),
-                meaning=details["meaning"],
-                remediation=details["remediation"],
-            )
-        )
+        audit_findings.append(_cf_to_finding(cf))
 
     for cf in audit_completion_contracts(dag, deferral_label):
-        details = DIAGNOSTIC_CATALOG[cf.code]
-        audit_findings.append(
-            Finding(
-                code=cf.code,
-                severity=details["severity"],
-                title=details["title"],
-                evidence=list(cf.evidence),
-                meaning=details["meaning"],
-                remediation=details["remediation"],
-            )
-        )
+        audit_findings.append(_cf_to_finding(cf))
 
     findings_list.extend(audit_findings)
 
