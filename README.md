@@ -254,3 +254,5 @@ cases do not create a GitHub repository. Serial live tests retain their session 
 lifecycle. Parallel live acceptance retains one controller-owned fixture, worker
 coordination, remote verification, and verified cleanup; idle workers do not block a
 pure focused case.
+Controller and fixture scratch directories use the system temporary directory and
+honor `TMPDIR`.

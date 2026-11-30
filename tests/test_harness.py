@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pytest
 import yaml
@@ -150,7 +151,7 @@ def text_block(label: str, index: int, size: int) -> str:
 
 @pytest.fixture(scope="session")
 def fixture() -> Iterator[HarnessFixture]:
-    parent = Path(tempfile.mkdtemp(prefix="itree-harness-", dir="/tmp/opencode"))
+    parent = Path(tempfile.mkdtemp(prefix="itree-harness-"))
     journal = parent / "journal.jsonl"
     repo_name = f"itree-harness-{time.time_ns()}"
     repo = f"dzackgarza/{repo_name}"
@@ -1394,17 +1395,17 @@ def test_external_watchdog_kills_nested_process_group_and_reaps() -> None:
 
 
 @pytest.mark.parametrize(
-    ("selection", "requires_live_fixture"),
+    ("selection", "fixture_dependency"),
     [
         (
             (
                 "tests/test_harness.py::test_provider_comparison_requires_every_chunk_in_order",
             ),
-            False,
+            None,
         ),
         (
             ("tests/test_traversal.py::TestFirstOpenLeaf::test_deepest_preorder_leaf",),
-            False,
+            None,
         ),
         (
             (
@@ -1412,14 +1413,14 @@ def test_external_watchdog_kills_nested_process_group_and_reaps() -> None:
                 "-n",
                 "2",
             ),
-            False,
+            None,
         ),
         (
             (
                 "tests/test_work.py::test_public_command_recovers_the_selected_live_contract",
                 "--collect-only",
             ),
-            True,
+            "fixture_state",
         ),
         (
             (
@@ -1428,7 +1429,7 @@ def test_external_watchdog_kills_nested_process_group_and_reaps() -> None:
                 "-k",
                 "test_deepest_preorder_leaf",
             ),
-            False,
+            None,
         ),
     ],
     ids=["harness", "traversal", "parallel", "collection", "deselection"],
@@ -1436,7 +1437,7 @@ def test_external_watchdog_kills_nested_process_group_and_reaps() -> None:
 def test_harness_only_gate_does_not_create_unrelated_work_package(
     tmp_path: Path,
     selection: tuple[str, ...],
-    requires_live_fixture: bool,
+    fixture_dependency: Literal["fixture_state"] | None,
 ) -> None:
     controller = tmp_path / "controller"
     environment = os.environ.copy()
@@ -1483,7 +1484,7 @@ def test_harness_only_gate_does_not_create_unrelated_work_package(
     assert collections
     assert all(record["expected_cases"] == 1 for record in collections)
     assert all(
-        record["requires_live_fixture"] is requires_live_fixture
+        record["requires_live_fixture"] is (fixture_dependency is not None)
         for record in collections
     )
 

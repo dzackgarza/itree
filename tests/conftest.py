@@ -65,9 +65,7 @@ def pytest_configure(config: pytest.Config) -> None:
         root = Path(configured)
         root.mkdir(parents=True, exist_ok=False)
     else:
-        root = Path(
-            tempfile.mkdtemp(prefix="itree-work-controller-", dir="/tmp/opencode")
-        )
+        root = Path(tempfile.mkdtemp(prefix="itree-work-controller-"))
     os.environ["ITREE_WORK_CONTROLLER_ROOT"] = str(root)
     root.joinpath("owner.json").write_text(
         json.dumps({"root": str(root), "pid": os.getpid()}, sort_keys=True)
@@ -80,7 +78,7 @@ def _prepare_live_fixture(config: pytest.Config) -> None:
         root.joinpath("creation-started").write_text(str(time.time()))
         root.joinpath("creation-started-monotonic").write_text(str(time.perf_counter()))
         started = time.perf_counter()
-        parent = Path(tempfile.mkdtemp(prefix="itree-work-test-", dir="/tmp/opencode"))
+        parent = Path(tempfile.mkdtemp(prefix="itree-work-test-"))
         result = subprocess.run(
             [
                 sys.executable,

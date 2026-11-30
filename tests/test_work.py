@@ -30,7 +30,7 @@ def _load_or_create_fixture() -> Iterator[FixtureState]:
             Path(configured).read_text(encoding="utf-8")
         )
         return
-    parent = Path(tempfile.mkdtemp(prefix="itree-work-test-", dir="/tmp/opencode"))
+    parent = Path(tempfile.mkdtemp(prefix="itree-work-test-"))
     root = parent / "acceptance"
     state_path = parent / "state.json"
     evidence_prefix = parent.parent / parent.name
