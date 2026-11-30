@@ -54,3 +54,35 @@ def test_real_xdist_workers_share_the_explicit_controller_namespace(
     assert len({record["pid"] for record in readiness}) == 2
     assert controller.joinpath("workers-ready").is_file()
     assert not controller.joinpath("worker-start-timeout").exists()
+
+
+def test_controller_namespace_uses_native_temporary_directory(tmp_path: Path) -> None:
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    environment = os.environ.copy()
+    environment.pop("ITREE_WORK_CONTROLLER_ROOT", None)
+    environment.pop("ITREE_WORK_FIXTURE_STATE", None)
+    environment["TMPDIR"] = str(runtime)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/test_traversal.py::TestFirstOpenLeaf::test_deepest_preorder_leaf",
+            "-q",
+        ],
+        cwd=Path(__file__).parents[1],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    namespaces = tuple(runtime.glob("itree-work-controller-*"))
+    assert len(namespaces) == 1, namespaces
+    controller = namespaces[0]
+    owner = json.loads(controller.joinpath("owner.json").read_text())
+    assert owner["root"] == str(controller)
+    assert not controller.joinpath("creation-started").exists()
