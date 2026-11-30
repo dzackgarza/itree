@@ -1393,20 +1393,75 @@ def test_external_watchdog_kills_nested_process_group_and_reaps() -> None:
     assert outcome.leader_returncode != 0
 
 
+@pytest.mark.parametrize(
+    ("selection", "requires_live_fixture"),
+    [
+        (
+            (
+                "tests/test_harness.py::test_provider_comparison_requires_every_chunk_in_order",
+            ),
+            False,
+        ),
+        (
+            ("tests/test_traversal.py::TestFirstOpenLeaf::test_deepest_preorder_leaf",),
+            False,
+        ),
+        (
+            (
+                "tests/test_traversal.py::TestFirstOpenLeaf::test_deepest_preorder_leaf",
+                "-n",
+                "2",
+            ),
+            False,
+        ),
+        (
+            (
+                "tests/test_work.py::test_public_command_recovers_the_selected_live_contract",
+                "--collect-only",
+            ),
+            True,
+        ),
+        (
+            (
+                "tests/test_traversal.py",
+                "tests/test_work.py",
+                "-k",
+                "test_deepest_preorder_leaf",
+            ),
+            False,
+        ),
+    ],
+    ids=["harness", "traversal", "parallel", "collection", "deselection"],
+)
 def test_harness_only_gate_does_not_create_unrelated_work_package(
     tmp_path: Path,
+    selection: tuple[str, ...],
+    requires_live_fixture: bool,
 ) -> None:
     controller = tmp_path / "controller"
     environment = os.environ.copy()
     environment.pop("ITREE_WORK_FIXTURE_STATE", None)
     environment["ITREE_WORK_CONTROLLER_ROOT"] = str(controller)
+    for credential in (
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_ENTERPRISE_TOKEN",
+        "GITHUB_ENTERPRISE_TOKEN",
+    ):
+        environment.pop(credential, None)
+    gh_config = tmp_path / "gh"
+    gh_config.mkdir()
+    environment.update(
+        GH_CONFIG_DIR=str(gh_config),
+        GH_HOST="github.com",
+        GH_PROMPT_DISABLED="1",
+    )
     result = subprocess.run(
         [
-            "uv",
-            "run",
-            "--locked",
+            sys.executable,
+            "-m",
             "pytest",
-            "tests/test_harness.py::test_illegal_work_and_evidence_states_are_static_errors",
+            *selection,
             "-q",
         ],
         cwd=SOURCE,
@@ -1414,13 +1469,23 @@ def test_harness_only_gate_does_not_create_unrelated_work_package(
         text=True,
         capture_output=True,
         check=False,
-        timeout=120,
+        timeout=30,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert controller.joinpath("owner.json").is_file()
     assert not controller.joinpath("owns-state").exists()
     assert not controller.joinpath("creation-started").exists()
+    collections = [
+        json.loads(path.read_text())
+        for path in controller.joinpath("collection").glob("*.json")
+    ]
+    assert collections
+    assert all(record["expected_cases"] == 1 for record in collections)
+    assert all(
+        record["requires_live_fixture"] is requires_live_fixture
+        for record in collections
+    )
 
 
 def test_illegal_work_and_evidence_states_are_static_errors() -> None:

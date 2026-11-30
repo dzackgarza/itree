@@ -14,13 +14,21 @@ default:
 build:
     @uv build
 
-[doc("Run immediate commit-tier quality checks")]
-test-commit:
-    @just -f ~/ai-review-ci/justfiles/python.just -d . test-commit
+[doc("Prepare locked Python test dependencies explicitly.")]
+test-prepare:
+    uv sync --frozen --group test
 
-[doc("Run the full project suite before pushing")]
+[doc("Run one test file or exact pytest node suffix with bounded retained evidence.")]
+test-file file case="":
+    @ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}}
+
+[doc("Check staged syntax; this does not execute behavioral tests.")]
+test-commit:
+    @ai-review-ci local-check --scope staged
+
+[doc("Check outgoing syntax; complete behavioral acceptance runs in CI.")]
 test-push:
-    @just -f ~/ai-review-ci/justfiles/python.just -d . test-push
+    @ai-review-ci local-check --scope push
 
 [doc("Run the CI acceptance gate")]
 test-ci:
