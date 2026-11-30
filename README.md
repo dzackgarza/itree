@@ -235,3 +235,22 @@ The shipped prompt is available through `itree help maintenance`.
 The project uses **cyclopts** for CLI parsing, **pydantic** for models, and the **GitHub CLI (`gh`)** for API access.
 The [constitution](.specify/memory/constitution.md) gives the project's north-star goals.
 The [contributor guide](CONTRIBUTING.md) explains how to use Spec Kit with a GitHub work unit and verify a change.
+
+Prepare the locked test environment once with `just test-prepare`. With the shared
+`ai-review-ci` tools installed, run a single native pytest selection through:
+
+```sh
+just test-file tests/test_traversal.py TestFirstOpenLeaf::test_deepest_preorder_leaf
+```
+
+The focused runner enforces a 60-second process bound, prevents overlapping test runs
+in the same repository, and prints the retained full log and native JUnit report paths.
+It does not install dependencies. `just test-ci` retains complete acceptance for the
+milestone or CI; commit and push recipes report syntax checks separately from tests.
+
+Pytest creates the live work-package fixture only when the final selected fixture
+closure requires it. Pure cases, collection-only invocations, and deselected live
+cases do not create a GitHub repository. Serial live tests retain their session fixture
+lifecycle. Parallel live acceptance retains one controller-owned fixture, worker
+coordination, remote verification, and verified cleanup; idle workers do not block a
+pure focused case.

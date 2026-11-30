@@ -84,9 +84,11 @@ result with the original issue. Record outstanding work on that issue.
 
 Use the public command in tests of CLI behavior. For a reported defect, capture the
 failure through the reported workflow, commit the failing regression, then verify the
-same assertion after the fix. Tier 1 covers the common workflow and the branches that
-change its result. Keep that feedback loop under five minutes. Use milestone runs and
-CI for larger graphs and extended combinations.
+same assertion after the fix. During implementation, select one case or small file and
+bound the complete focused process to 60 seconds. Prepare dependencies explicitly and
+retain the full failure output before choosing another run. Tier 1 covers the common
+workflow and the branches that change its result; keep that complete milestone run
+under five minutes. Use milestone runs and CI for larger graphs and extended combinations.
 
 Keep diagnostic logs and elapsed times for test and computation runs. Include setup,
 fixtures, revision, environment, and input size so that runs can be compared. For a
@@ -105,4 +107,7 @@ Increase the major version when an existing principle changes meaning or is remo
 Increase the minor version when adding a goal or principle. Use a patch version for
 clarifications that preserve the obligation.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-27
+The 2026-11-30 feedback-loop remediation requested by the maintainer clarifies focused
+iteration and complete acceptance timing without reducing either test obligation.
+
+**Version**: 2.0.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-30

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -10,12 +11,17 @@ import time
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import IO
+from typing import IO, TYPE_CHECKING
 
-import fcntl
 import pytest
-from itree.models import FixtureState
 from pydantic import BaseModel, ConfigDict, TypeAdapter
+
+from itree.models import FixtureState
+
+if TYPE_CHECKING:
+    from xdist.workermanage import WorkerController
+
+_live_fixture_required = pytest.StashKey[bool]()
 
 
 def _worker(
@@ -48,25 +54,6 @@ def _controller_root(
     return root
 
 
-def _lightweight_selection(config: pytest.Config) -> bool:
-    lightweight_files = {
-        "test_harness.py",
-        "test_harness_acceptance.py",
-        "test_stage.py",
-        "test_stage_types.py",
-        "test_stage_merge.py",
-        "test_stage_tasks.py",
-        "test_stage_artifacts.py",
-        "test_stage_writer.py",
-        "test_stage_recovery.py",
-        "test_gh_transport.py",
-    }
-    selected = [argument.split("::", maxsplit=1)[0] for argument in config.args]
-    return bool(selected) and all(
-        Path(argument).name in lightweight_files for argument in selected
-    )
-
-
 def pytest_configure(config: pytest.Config) -> None:
     if _worker(config):
         root = _controller_root(config)
@@ -85,8 +72,10 @@ def pytest_configure(config: pytest.Config) -> None:
     root.joinpath("owner.json").write_text(
         json.dumps({"root": str(root), "pid": os.getpid()}, sort_keys=True)
     )
-    if _lightweight_selection(config):
-        return
+
+
+def _prepare_live_fixture(config: pytest.Config) -> None:
+    root = _controller_root(config)
     if os.environ.get("ITREE_WORK_FIXTURE_STATE") is None:
         root.joinpath("creation-started").write_text(str(time.time()))
         root.joinpath("creation-started-monotonic").write_text(str(time.perf_counter()))
@@ -123,11 +112,14 @@ def pytest_configure(config: pytest.Config) -> None:
         os.environ["ITREE_TEST_SETUP_SECONDS"] = root.joinpath(
             "setup-seconds"
         ).read_text()
+    root.joinpath("fixture-state").write_text(os.environ["ITREE_WORK_FIXTURE_STATE"])
 
 
-def pytest_collection_modifyitems(
-    session: pytest.Session, config: pytest.Config, items: list[pytest.Item]
-) -> None:
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_finish(session: pytest.Session) -> None:
+    config, items = session.config, session.items
+    requires_live_fixture = any("fixture_state" in item.fixturenames for item in items)
+    config.stash[_live_fixture_required] = requires_live_fixture
     root = _controller_root(config)
     readonly = sum(item.get_closest_marker("serial") is None for item in items)
     serial = len(items) - readonly
@@ -139,6 +131,7 @@ def pytest_collection_modifyitems(
         "expected_cases": len(items),
         "expected_readonly": readonly,
         "expected_serial": serial,
+        "requires_live_fixture": requires_live_fixture,
     }
     with _exclusive(root / "collection.lock"):
         root.joinpath("collection").mkdir(exist_ok=True)
@@ -148,6 +141,32 @@ def pytest_collection_modifyitems(
         root.joinpath("expected-readonly").write_text(str(readonly))
         root.joinpath("expected-serial").write_text(str(serial))
         root.joinpath("expected-cases").write_text(str(len(items)))
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_node_collection_finished(node: WorkerController) -> None:
+    config = node.config
+    root = _controller_root(config)
+    record = json.loads(
+        root.joinpath("collection", f"{node.gateway.id}.json").read_text()
+    )
+    if record["requires_live_fixture"] and not config.option.collectonly:
+        _prepare_live_fixture(config)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    if _worker(item) and "fixture_state" in item.fixturenames:
+        root = _controller_root(item)
+        os.environ["ITREE_WORK_FIXTURE_STATE"] = root.joinpath(
+            "fixture-state"
+        ).read_text()
+        for variable, filename in (
+            ("ITREE_TEST_STARTED_AT", "creation-started"),
+            ("ITREE_TEST_SETUP_SECONDS", "setup-seconds"),
+        ):
+            if root.joinpath(filename).exists():
+                os.environ[variable] = root.joinpath(filename).read_text()
 
 
 @contextmanager
@@ -219,7 +238,10 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None, None, None]:
             )
         expected_workers = int(os.environ["PYTEST_XDIST_WORKER_COUNT"])
         started = time.perf_counter()
-        while _record(root, "worker-ready") != expected_workers:
+        while (
+            item.config.stash[_live_fixture_required]
+            and _record(root, "worker-ready") != expected_workers
+        ):
             if time.perf_counter() - started > 120:
                 root.joinpath("worker-start-timeout").write_text(item.nodeid)
                 raise RuntimeError(
@@ -227,7 +249,8 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None, None, None]:
                     f"{_record(root, 'worker-ready')}/{expected_workers}"
                 )
             time.sleep(0.025)
-        _stamp(root, "workers-ready", str(time.time()))
+        if _record(root, "worker-ready") == expected_workers:
+            _stamp(root, "workers-ready", str(time.time()))
     if _worker(item.config) and item.get_closest_marker("serial"):
         expected = int(root.joinpath("expected-readonly").read_text())
         if _record(root, "failures"):
