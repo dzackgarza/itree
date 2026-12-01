@@ -12,20 +12,27 @@ repository. [Organization model](../../src/itree/WORKFLOWS.md) · [Contributor g
 
 | ID | Long-term outcome | Basis for adoption |
 | --- | --- | --- |
-| NS-001 | A maintainer returning to a project can find the next unit of work they can start and explain its priority from the issue tree and its dependencies. | [Root ledger](https://github.com/dzackgarza/itree/issues/1) and [readiness contract](https://github.com/dzackgarza/itree/issues/40) |
+| NS-001 | A maintainer returning to an account or project can find the next unit of work they can start, its owning repository, and explain its priority from the single native issue tree and its dependencies. | [Root ledger](https://github.com/dzackgarza/itree/issues/1) and [readiness contract](https://github.com/dzackgarza/itree/issues/40) |
 | NS-002 | A contributor taking over an issue can recover the original request, decisions, and unfinished work from GitHub, even when the previous session is gone. | [Issue-owned workflow](https://github.com/dzackgarza/itree/issues/64) |
 | NS-003 | A reviewer can trace each promised outcome to evidence, including work transferred to another repository, and tell when later changes require a new check. | [Completion contracts](https://github.com/dzackgarza/itree/issues/41) and [review rules](../../AGENTS.md) |
 
 These goals date from the first edition. The maintainer delegated their initial wording.
 Retain each identifier across revisions. Record approved amendments with their date and
-source. Closing an issue changes the status of that work unit alone.
+source. Closing an issue changes the status of that work unit alone. Repository identity and native
+release metadata are independent of scheduling position.
 
 ## Core Principles
 
 ### I. GitHub defines the order of work
 
-Keep one ordered tree per repository. Grouping issues organize work. Each work unit is
-a leaf with its own acceptance criteria. Use native blocking relationships to express
+Keep one native ordered GitHub issue tree per scheduling domain. An account-wide domain
+has a single account ledger and can contain issues from any of that account's enrolled
+repositories. Repository ownership is an attribute of the issue, not a traversal boundary.
+Repository views are projections of that same tree, preserving inherited preorder and
+native ancestor readiness. Native sibling positions are the sole stored priority;
+never maintain a separate repository order or global queue. A standalone repository
+can use the same model before account enrollment. Grouping issues organize work.
+Each work unit is a leaf with its own acceptance criteria. Use native blocking relationships to express
 prerequisites. Use preorder to choose among eligible leaves. A change to readiness must
 account for a blocked group as well as a blocked leaf. Task selection within a work unit
 uses the prerequisites of that issue's tasks. A native issue blocker is justified only
@@ -110,4 +117,12 @@ clarifications that preserve the obligation.
 The 2026-11-30 feedback-loop remediation requested by the maintainer clarifies focused
 iteration and complete acceptance timing without reducing either test obligation.
 
-**Version**: 2.0.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-30
+The maintainer's 2026-12-01 account-wide ordering decision amends NS-001 and Principle I:
+there is one native tree, and repository-scoped order and hierarchy are projections of
+it. The [account-wide tree specification](../../specs/002-account-wide-issue-tree/spec.md)
+records the design and adoption requirements. Existing standalone trees remain valid
+until enrolled; current implementation and command documentation must converge on this
+model. NS-002, NS-003, native blockers, issue-owned execution and independent acceptance
+are unchanged.
+
+**Version**: 3.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-01
