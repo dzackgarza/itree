@@ -1,136 +1,134 @@
-# Feature specification: Account-wide ordered issue tree
+# Feature specification: Account-wide ordered merge of repository issue trees
 
-**Status:** Proposed product contract (2026-12-01). This specifies the requested architecture, not a claim about the current implementation.
+**Status:** Proposed product contract (2026-12-01). Supersedes the earlier account-root/reparenting proposal in this file. The maintainer requires manual global linear ordering, preservation of the existing native ordered tree within each repository, and no manual synchronization of two copies of an order.
 
-**Maintainer request:** Extend itree to organize a fleet of repositories in one account-wide priority order, such that itree selects the next substantive work unit and its owning repository. Use the simplest native representation. Do not duplicate a priority or dependency graph into another application or maintain a synchronization process.
+**Objective (NS-001):** Select the next substantive work unit and its actual owning repository from the entire fleet. Preserve NS-002 and NS-003: existing issues own their work packages, evidence, and closure contracts. The scope is ordering work, not managing workers.
 
-**Goal:** NS-001 of the [constitution](../../.specify/memory/constitution.md), generalized from a repository to an account. NS-002 and NS-003 continue to apply unchanged: the original issue owns its work package, and acceptance of that issue requires evidence.
+## Architecture
 
-## Architecture and domain model
+Keep every existing repository root ledger, native sub-issue tree, sibling order, native blocker, milestone, issue, and issue-owned Spec Kit work package. Do not attach repository roots or their issues to an account-wide parent. That would require moving nodes out of repository trees to interleave their work.
 
-There is one authoritative ordered issue tree for an enrolled GitHub account. GitHub repositories identify ownership of implementation, not boundaries of scheduling. The account ledger is an ordinary grouping issue in a repository of that owner. Its descendants can belong to any repository of that owner permitted by the native API. A repository may have many disjoint branches in the account tree; a grouping may contain work owned by several repositories. A work-unit issue remains a leaf and retains its existing body, comments, acceptance contract, Spec Kit tasks, and native issue state.
+The account has an ordered agenda of **repository queue segments**. It records only inter-repository priority decisions. Store it in one GitHub issue body, identified by an explicit qualified account-agenda reference or an unambiguous native marker. This issue is not a new parent of the repository trees, does not duplicate their issue inventory, and does not own their implementation. No GitHub Project, external service, mirrored issue hierarchy, per-issue global ranks, copied dependencies, persisted expanded queue, or reconciliation daemon.
 
-Let V be the issues reachable from the account root. The model comprises:
+A repository's existing root identifies a scheduling stream. Usually that stream contains issues owned by that repository. Where an existing native foreign sub-issue belongs to another repository, its stream is determined by its native ancestry, not by copying it into both streams. Use stable GitHub identity for deduplication and actual qualified owner/repository/number for execution. Preserve existing local selection semantics; ensure a foreign grouping is not mistaken for an executable work unit, and check the actual leaf and ancestor blockers across repository boundaries. A malformed or ambiguous native tree is a diagnostic, not an invitation to silently drop work.
 
-- T: the rooted tree on V, with an ordered sequence of children at each grouping, given by native GitHub sub-issue relationships and sibling positions.
-- D: the native directed blocking relation, whose endpoints may include issues outside V. An edge from a dependent issue to its blocker denotes a prerequisite, not priority.
-- repo: V -> repositories, the current GitHub repository of each issue. A node has one implementation-owning repository; it does not acquire another owner when moved in T.
+### Domain model and exact semantics
 
-Use GitHub issue identity for graph keys and resolve qualified OWNER/REPO#N references for display and commands. Never key a multi-repository graph by issue number alone. Derive ancestor paths, subtree membership, priority and readiness from live native state. A foreign sub-issue is a real node, not an opaque terminal reference. No routing contract is needed merely to represent foreign parentage.
+For each managed repository root r, let P_r be the structural preorder sequence of work-unit leaves of its existing tree, before readiness or open/closed filtering. The leaves must have unique identities across streams. Structural traversals include retained closed work units: closure is a readiness change, not deletion of an ordering position.
 
-Root discovery: use an explicitly distinguished native account-ledger issue (proposed marker: the single parentless grouping with label `itree:root` in the owner's repositories; an explicit qualified root reference can locate it directly). A root reference or marker identifies the tree, not an additional order or inventory. Require unambiguous root resolution; do not silently choose among multiple roots or treat an inaccessible root as empty. The repository holding the ledger is not a new priority service. Do not mandate a particular repository name.
+An agenda entry is (r, c), where c is one of:
 
-Example (illustrative qualified issue references):
+- **through issue/grouping**: a qualified native issue reference in r's tree, denoting the cut immediately after its subtree in preorder (after the leaf itself for a work unit; a grouping with no current leaves still denotes its exit position);
+- **rest**: the cut after the entire tree.
 
-```text
-owner/portfolio#1  Ledger: Account
-├── owner/cas-dsl#12  Foundational categories
-│   ├── owner/cas-dsl#15
-│   └── owner/sage-extensions#32
-├── owner/itree#8
-├── owner/formalization-corpus#21
-└── owner/cas-dsl#24
+An agenda is an ordered list of these entries, not a list of all issues. Consecutive entries for the same root can be compressed. The initial default is a deterministic tail of the remaining streams discovered by the existing owned-repository scan, excluding unmanaged repositories and inaccessible results that cannot be classified. Explicit remainder entries allow the maintainer to prioritize a whole stream. The implicit tail covers any remaining work in every discovered managed stream in a documented stable root order; that fallback is not an inference of substantive priority. No separate membership registry needs to be maintained.
+
+Example (short repository names are illustrative; persist qualified references):
+
+```yaml
+- repo: owner/A
+  through: owner/A#11
+- repo: owner/B
+  through: owner/B#22
+- repo: owner/A
+  through: owner/A#12
+- repo: owner/B
+- repo: owner/A
 ```
 
-The sole stored priority order is the native sibling order. The grouping structure expresses strategic priorities and milestones, including the ability to interleave individual work units from different repositories. Merely attaching repository roots makes each repository a contiguous initial block; it is a migration, not a restriction on the resulting tree.
+Here A has native leaf order a1=#11, a2=#12, a3=#13; B has b1=#21, b2=#22, b3=#23. The derived order is a1, b1, b2, a2, b3, a3. If entire repositories are to be prioritized, use only remainder entries. Fine-grained switching points are optional.
 
-### Selection semantics
+Algorithm: set a cursor to the beginning of each structural stream. For each agenda entry, resolve its current cut in the corresponding stream; emit the as-yet-unemitted prefix through the cut, advancing the cursor monotonically. If the cut is at or before the cursor, emit nothing. After the explicit entries, emit each remaining stream suffix in the deterministic tail order. Never persist the expanded sequence. A grouping cut uses the native traversal exit boundary even when it has no leaves.
 
-Let P be the depth-first, left-to-right sequence of work-unit leaves of T. Let E be the eligible leaves according to the existing itree readiness contract (open work unit, reachable through admissible open grouping ancestors, native blockers on the work unit and its ancestors satisfied, and existing relevant validity conditions). Apply those conditions across repository boundaries without changing their meaning. A blocker outside the account tree still has its actual GitHub state; do not require it to be enrolled to affect readiness.
+For a fixed valid read snapshot, this algorithm defines a unique sequence G.
 
-For any scope S, the queue is the restriction of P to E intersect S. The next unit is the first element, if one exists. An account scope contains every leaf; a repository scope contains leaves whose current owning repository equals the requested repository; an issue scope contains the specified issue and its descendants (a selected leaf can be its own singleton scope). Evaluate ancestor readiness in the full tree even if the ancestor is outside the requested scope.
+**Preservation theorem:** restricting G to stream r yields P_r exactly. Proof: the cursor for r advances only forward; each emitted segment is the next contiguous interval of P_r, and the remainder emits all unconsumed elements. Consequently every leaf is emitted once and in its original order. Distinct streams are disjoint by native issue identity.
 
-This yields a unique next unit for a fixed valid snapshot with eligible work, because each leaf occurs once in the ordered tree. Restricting a sequence preserves relative order: the repository queue is exactly the global eligible queue filtered by that repository, not a second ranking. Closing a unit removes it from eligibility; reopening or inserting a unit lets it participate at its existing or newly chosen native position. Reprioritizing a unit or grouping changes traversal immediately after the native mutation is observed. Order alone never creates a dependency, and a blocked earlier branch does not prevent unrelated eligible later work.
+**Expressiveness theorem:** every global interleaving that preserves all the P_r can be expressed as an agenda. Proof: decompose the desired interleaving into maximal consecutive runs belonging to the same stream. Each run consists of the next contiguous interval of that stream, because the interleaving preserves its order. Encode that run by a cut through its final leaf, or by rest if it ends the stream. Applying the algorithm recovers the interleaving run by run.
 
-`next` is a read-only selector, not a destructive dequeue, assignment, or exclusive claim. The existing work/close loop remains the execution boundary. Two concurrent reads may return the same unit. Exclusive dispatch, if required, must use an actual claim mechanism rather than pretending that a read is atomic reservation; this feature does not introduce a worker manager.
+Thus arbitrary compatible global ordering is possible without copying repository order. A global permutation reversing two leaves of one repository is not compatible with preserving that repository's order. Additional inter-repository information is unavoidable: even two single-leaf streams admit two global orders with identical local metadata. The agenda stores that missing information alone. It is not a second authority on local ordering.
 
-### Sources of truth
+### Readiness and the next unit
 
-| Native surface | Responsibility |
-| --- | --- |
-| Sub-issue parentage and ordered children | Single hierarchy and priority |
-| Issue dependencies | Whole-work-unit prerequisites |
-| Repository identity | Implementation ownership |
-| Native milestone | Repository release membership |
-| Labels | Existing type/size/complexity/deferral classification; account-root discovery only if needed |
-| Open/closed state | Existing lifecycle |
-| Issue body and comments | Original request, acceptance, work package and evidence |
+Construct structural G first; then filter it by the existing eligibility contract, including open issue state, admissible grouping ancestors, native blockers (including blockers outside the fleet), and the existing relevant validity conditions. The resulting sequence is the derived ready queue Q. Global next returns its first element with its actual owning repository and qualified issue identity.
 
-Do not add GitHub Projects, global rank labels, scores, synthetic routing issues, duplicated issue nodes, priority/dependency manifests, persisted queue tables, a daemon, or reconciliation/synchronization services. Labels may inform a maintainer's substantive ordering judgments but cannot override native sibling priority. An in-memory graph or derived cache must not become an independent source of truth. Do not infer global priorities from repository names, issue creation time, recent activity, or size alone.
+Evaluate readiness in the complete native context, not a separately stored flag. A blocked leaf or group is skipped according to existing local readiness semantics; it does not block unrelated later work. Ordering is not dependency. Do not turn cross-repository priority choices into native blockers.
 
-### Implementation shape
+For any stream r, restricting Q to r yields the same eligible sequence as local itree selection on the same state. Proof: filtering commutes with restriction to r, and the preservation theorem gives G restricted to r = P_r. In particular, if global next returns a unit from r, that unit is local next for r. If another eligible unit preceded it in the local sequence, it would precede it globally, contradicting global selection.
 
-CLI -> scope/root resolution -> one ordered issue graph and shared traversal/readiness/validation -> existing GitHub adapter.
+`next` is read-only. Do not consume an agenda entry when it is selected or closed. A closed leaf remains at its structural position, and reopening restores its eligibility at that position. No global write is needed on issue closure. A concurrent read is not an exclusive claim; worker dispatch/claiming is not introduced here.
 
-Generalize the existing repository graph loader to resolve native parent/child edges across repositories, preserving sibling order and pagination. Reuse the existing issue model, readiness checks, diagnostic catalog, and mutators. The implementation may batch or lazily retrieve graph data, but must never skip a potentially higher-priority unit because its graph or blocker state was not loaded. Distinguish an empty eligible queue from an incomplete or inaccessible graph; do not report the latter as DONE. No account-wide optimization may change the ordering semantics or introduce a second graph owner.
+### Local edits and global edits
 
-Public examples (proposed interface, preserve existing qualified-reference commands):
+1. Repository-local placement, sibling reorder, reparent, absorb, and close retain their native mechanisms, subject to the existing invariants. No agenda rewrite is needed for ordinary insertion, reordering, or lifecycle changes. Re-expand against current tree state on each read.
+2. Cross-repository priority edits change agenda entries, not local parentage, local sibling positions, blockers, or milestones. Provide explicit segment placement/reorder. An expanded global list is a computed view; it may be used to choose a desired compatible interleaving, then compile the edit into the corresponding run boundaries. Do not persist the expanded list.
+3. A global edit reversing same-stream order must be rejected with the relevant local order and ordinary itree move route. The user can first perform the intended native local structural change, then optionally adjust cross-stream interleaving. Never silently rewrite the local tree from a global list.
+4. Cuts are identity-anchored rather than copied ranks. Inserting a1.5 before a2 places it in the segment ending at a2; moving a local subtree can change which work precedes a cut. If a later cut is now behind the cursor, it is empty. These are specified effects of local order changes, not synchronization faults. A cutoff is a semantic instruction to schedule through a location in the live tree, not a frozen promise about all current leaves.
+5. Retain valid anchors even if closed. If an explicitly referenced cut is removed from its tree, deleted, transferred outside its stream, or inaccessible, do not guess a replacement boundary or report the fleet exhausted. Report the precise invalid/unreadable reference and allow an explicit agenda edit to remove or replace that now-undefined cross-repository priority decision. Do not require a manual agenda edit for ordinary closure, insertion, or in-tree reordering. Distinguish genuine anchor removal from failed reads.
+
+A material distinction: there are two kinds of priority information, not two mechanisms representing the same order. Local precedence is stored once in native sibling order. Global interleaving decisions are stored once in the agenda. The total global order is computed, never maintained as a third copy.
+
+### Integration and interface
+
+CLI -> account/root resolution and agenda loader -> existing repository tree loader(s) -> ordered merge -> existing readiness selector and diagnostics. Local commands remain independent of global agenda availability; global commands must not silently treat a failed tree or blocker fetch as an empty repository. Reuse existing graph loading, pagination, identity resolution, and readiness logic rather than add a second scheduler.
+
+Proposed command shape (exact naming to be fixed in planning):
 
 ```sh
-itree next OWNER
-itree next OWNER/REPO
-itree next OWNER/REPO#N
-itree tree OWNER
-itree tree OWNER/REPO
-itree doctor OWNER
-itree move OWNER/REPO#N --under OWNER/OTHER#P --before OWNER/THIRD#S
-itree work OWNER/REPO#N
-itree close OWNER/REPO#N --reason completed
+itree next OWNER                 # global next
+itree tree OWNER                 # derived global order and segment boundaries
+itree doctor OWNER               # existing per-tree diagnostics + agenda validity
+itree next OWNER/REPO            # unchanged native local next
+itree move OWNER/REPO#N --under OWNER/REPO#P --before OWNER/REPO#S
+# Account agenda edits change the ordered segments only.
 ```
 
-An account-scoped result contains the qualified issue reference (and machine-readable repository and issue identity), sufficient to work on the correct repository without another selection step. Preserve repository-scoped CLI behavior for standalone, not-yet-enrolled trees; once enrolled, a repository scope is a projection of the account tree even when its old root no longer exists as a separate subtree. Do not fall back to a local root for an enrolled repository when account graph retrieval fails. Keep issue-local task selection (`next --within`) distinct and unchanged. Account, repository and subtree projections use the same underlying traversal; tree rendering retains the ancestor context needed to explain priority and blockers without manufacturing another tree.
+Use explicit account scope (OWNER) versus repo scope (OWNER/REPO). Display and JSON include the actual executable issue's qualified reference, repository, and scheduling stream if different. Existing `work`, `close`, `next --within`, milestones, labels, guided filing, and issue-owned planning remain unchanged. Label classifications may inform a human's priority decision; they are not another rank. Do not require one account parent or relax repository-local milestone structure.
 
-## User scenarios and testing
+No tree migration is necessary: bootstrap by discovering existing managed roots and defining their interleaving. Preserve any current foreign relationships and detect duplicate/malformed reachability. No native GitHub parentage/depth limits are added by the agenda. Use the live authenticated API for normal local mutations. Account reads over multiple repositories are not an atomic GitHub transaction: the mathematical contract is for a fixed successfully read state, and mutation commands must preflight and verify their actual target. An incomplete read cannot prove the global next item if it might hide earlier eligible work. Use existing conflict-preservation rules for editing the single agenda body; no manual reconciliation of local and global copies.
 
-### US1. Select across the whole fleet (NS-001)
+## User scenarios and acceptance
 
-A maintainer builds the illustrative tree with no new scheduling metadata other than root identification. With all units open and ready, account next returns cas-dsl#15. Close that unit under the existing acceptance contract; the next result is sage-extensions#32. Close that unit; the next result is itree#8. Continue until formalization-corpus#21 and then cas-dsl#24. A repository-filtered selection returns the same relative order for its own leaves, even when those leaves occur in disjoint parts of the tree. A second client with no local state observes the same order from GitHub. Check human-readable and JSON results.
+### US1. Manual global and local ordering (NS-001)
 
-### US2. Native priorities and prerequisites (NS-001)
+Set up A and B with at least three native leaves each and groupings of their own. Use the example agenda to obtain a1,b1,b2,a2,b3,a3. Change the account order to b1,a1,b2,a2,a3,b3 using segment edits. Verify both local native trees, sibling orders, and parents are unchanged. Read the agenda and derived order from a fresh client with no local state. Verify global next and local next for its selected stream agree. Check that a proposed cross-stream edit reversing a1,a2 is rejected without a write; then reorder A through the ordinary native command, and verify global traversal reflects the new A order. Compare every eligible stream projection with its local order, not just the first item.
 
-Put a cross-repository leaf first and block it by a later native issue. Global next returns the first eligible later leaf, not the blocked one. Closing the blocker makes the earlier leaf selectable. Repeat with an open blocker on a grouping whose descendants belong to two repositories; the blocked descendants must not leak into any repository or subtree projection. Include a blocker outside the scheduling tree. Change a native sibling position directly in GitHub; the next command observes the new order without any import or synchronization. Moving a grouping moves its subtree as a block, without changing native blocker edges or repository identity. Reopen an issue and verify its priority is again derived from its location.
+### US2. Dynamic work without synchronization (NS-001, NS-002)
 
-### US3. Add and move ordinary issues (NS-001, NS-002)
+Starting with the example agenda, insert a4 between a1 and a2 in the native A tree. The global sequence becomes a1,b1,b2,a4,a2,b3,a3 with the exact same agenda body. Close a1; next is b1, not a4. Reopen a1; it returns at its structural position. Move a4 within its native tree and verify the recomputed segment membership. Move a cutoff behind an earlier cut; verify the now-empty segment does not duplicate work. Test a cutoff at an empty grouping that later receives a leaf. File ordinary new work in an explicit rest stream and a newly discovered managed stream; verify it is covered without copying issue inventory or ranks. Verify no agenda writes occur for these normal lifecycle and local-order changes.
 
-Create an issue in repository A under a grouping in repository B using the existing guided placement rules. Inspect its actual native parent and sibling position, ensure its repository remains A, and select it at its new global position. Reparent a work unit between different repositories' grouping issues and verify the resulting native parent and ordering. Its original issue body, comments, ownership, and dependencies survive. Reject a child under a work-unit leaf, a cycle, an invalid sibling target, and a different owner's parent/child relationship before writing. Show that foreign descendants are traversed recursively, not selected as grouping leaves. No mirrored node is created.
+### US3. Dependencies across scopes (NS-001)
 
-### US4. Adopt existing repository trees without losing work (NS-001, NS-002)
+Block a1 on a native issue in another repository, then block a grouping containing b1,b2 on an issue outside the agenda's explicit entries. Compare global next and every local next with the existing readiness contract. Close and reopen the blockers, and verify the next result follows the live states without an agenda change. Test an existing native foreign work unit with a blocker in its own repository: select it at its actual scheduling position and return its actual owning repository, without duplicating it in another stream or bypassing the blocker. A priority edit must not change the blocker graph.
 
-Create one account ledger and attach existing repository root ledgers in the maintainer's chosen order. Verify the same issues, internal sibling orders, blockers, milestones, issue bodies, and open work exist afterward. Existing repository-root ledgers become ordinary groupings and may later be moved or reorganized. Move one leaf outside its former repository-root branch and verify it remains visible in both global and repository-scoped traversal. Add a new managed issue via normal placement and show it enters the queue without another membership write. Account scan discovers candidate owned repositories and exposes not-yet-enrolled trees and orphaned work; repositories not managed by itree are distinguished rather than silently enrolled, and inaccessible data are reported.
+### US4. Preservation of existing trees and work packages (NS-002, NS-003)
 
-### US5. Validation and failure behavior (NS-001, NS-003)
+Enroll existing repositories without reparenting any issue. Compare before/after issue identities, root and grouping parentage, all sibling positions, blockers, native milestone assignments, issue bodies, and open work. Demonstrate a global interleaving crossing repository boundaries and a grouping cut. Run the existing work/close loop on the selected qualified issue and verify the original issue remains the work-package owner. Local next and issue-local next --within retain their contracts. No duplicate work-unit issue, new global tree parent, copied acceptance contract, or synchronized priority field is created.
 
-Check that the account doctor detects multiple account roots, duplicate/cyclic ancestry, open work hidden under a closed grouping, unresolved required edges, and open managed issues unreachable from the account root. Check dependency-cycle diagnostics including dependencies inherited through a grouping across repositories; never manufacture dependency edges from priority. Distinguish invalid or incomplete reads from a genuinely exhausted tree. Use repeated issue numbers in different repositories, nested foreign groupings, and paginated child/blocker results to exercise identity and completeness. Validate the actual GitHub hierarchy limits before structural mutations; reject unrepresentable changes without claiming success. On partial or ambiguous writes use the existing confirmed-prefix/live-reread recovery contract, not a shadow order. Preserve current doctor/maintenance severity semantics.
+### US5. Failure behavior and completeness (NS-001, NS-003)
+
+Exercise an invalid agenda syntax, missing or ambiguous account agenda, an anchor removed from its stream, unreadable graph, paginated child/blocker data, colliding issue numbers across repos, and duplicate/cyclic native ancestry. Distinguish managed, unmanaged, inaccessible, blocked, and exhausted cases. Report unresolved reads rather than claiming no work. Verify a rejected global edit writes no local tree data. Verify conflicting concurrent agenda edits preserve confirmed edits or report conflict according to existing issue-owned write rules. Check any mutation through its observed GitHub state, not just exit status.
 
 ## Functional requirements
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| FR-001 | One native, account-rooted ordered tree; globally identified issue nodes; recursive cross-repository edges; no duplicate graph or scheduler. | US1, US3, US4 |
-| FR-002 | Deterministic shared preorder selection, with repository and subtree scopes as restrictions; qualify the selected issue and repository. | US1, US2 |
-| FR-003 | Apply existing readiness to the full ancestor chain and native dependencies, including external blockers; retain the distinction between readiness and order. | US2, US5 |
-| FR-004 | Generalize native placement, reparenting, reprioritization, and inspection while preserving the existing leaf rule, work ownership, and closure/evidence contract. | US2, US3 |
-| FR-005 | Enroll existing managed trees via native parentage without loss, duplication, or changes to internal priority; identify unenrolled/orphaned work and support existing standalone use. | US4, US5 |
-| FR-006 | Generalize validation, complete graph retrieval, failure reporting and recovery across repositories. Enforce GitHub permission, ownership and hierarchy limits. | US3, US5 |
-| FR-007 | Keep native release metadata repository-scoped. Update the existing direct-root milestone and backlog placement rules to distinguish repository release grouping from account-tree ancestry. A global priority move must not implicitly create/rename milestones, transfer issues, or alter unrelated release membership; explicit moves into a release grouping must obey the existing release contract and reject incompatible repository assignments before mutation. | US3, US4, US5 |
-| FR-008 | Amend the organization model, constitution Principle I, CLI help and issue-owned execution contract consistently as part of delivery. Account-wide selection must be the general case, not an independently maintained second mode. Preserve existing Spec Kit issue-owned workflow and independent acceptance requirements. | US1–US5 |
-
-## Platform constraints and migration decisions
-
-GitHub's [sub-issue API](https://docs.github.com/en/rest/issues/sub-issues) provides native same-owner attachment, replacement of an existing parent, reading children and reprioritization. Its [issue-dependency API](https://docs.github.com/en/rest/issues/issue-dependencies) provides native blocker relationships. The [documented hierarchy limits](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues) are 100 direct children per parent and eight levels of nested sub-issues. Migration must preflight these limits against the actual existing trees. Use genuine groupings/reorganization when necessary, not a chain of proxy issues or parallel ordering. Do not silently exclude a branch to fit a cap.
-
-Prove with the authenticated API which mixed-visibility relationships (public/private) the selected account and permissions permit, and check that attaching does not disclose confidential work. The account ledger location/visibility must be suitable for the intended fleet. A platform rejection is a concrete representability constraint, not justification to silently downgrade the feature to a partial queue. Do not begin real fleet migration until the actual required relationships and visibility are established. No live cross-visibility migration is claimed by this specification.
-
-The current [organization model](../../src/itree/WORKFLOWS.md) treats foreign sub-issues as terminal boundaries and places release ledgers directly under a repository root. Those are existing implementation/model invariants to replace where they conflict with the generalization. The native API and existing execution contract remain the foundations. The current constitution still states one tree per repository; FR-008 requires the maintainer-approved amendment on delivery rather than misrepresenting that invariant as already implemented.
+| FR-001 | Preserve all existing repository-native ordered trees. Record only inter-stream cuts/remainder positions in a single GitHub agenda. Do not globalize native parentage or replicate local ordering or dependency data. | US1, US4 |
+| FR-002 | Derive global order by monotone prefix merge with complete remainder coverage. Preserve each stream projection exactly and express every compatible interleaving. | US1, US2 |
+| FR-003 | Provide manual global segment ordering; existing local tree edits remain native. Reject incompatible local-order reversals without silent reparenting or rank overrides. | US1 |
+| FR-004 | Construct structural order before filtering eligibility. Apply existing leaf and ancestor readiness and native cross-repository blockers. Global next agrees with local next of the selected stream for the same valid state. | US2, US3 |
+| FR-005 | Recompute after ordinary native edits, closure/reopen, and new work without an agenda synchronization write. Resolve cutoff identity and diagnose actual anchor removal or unreadability. | US2, US5 |
+| FR-006 | Scope account and repository CLI correctly; return actual work ownership; reuse existing diagnostics, completeness/failure semantics and existing issue-owned execution. | US3–US5 |
+| FR-007 | Preserve milestone, label, blocker, issue-body and Spec Kit contracts. Update the organization model, help and NS-001/Principle I clarification to distinguish native local order from derived account merge, without deleting the repository-tree invariant. | US4 |
 
 ## Success criteria
 
-- SC-001: One native account tree demonstrably interleaves work across repositories. Given a valid snapshot, global, repository, and subtree selections agree exactly with the specified sequence restrictions.
-- SC-002: Closing/reopening an issue, creating/reordering/reparenting a native sub-issue, and changing a native blocker produce the prescribed next result from a fresh client, with no extra order, membership, or dependency write.
-- SC-003: All enrolled work retains its original identity, ownership, acceptance contract, dependencies and applicable release metadata. No outstanding work vanishes through repository projection, migration, or a failed read.
-- SC-004: Public CLI acceptance covers the five scenarios, including native cross-repository writes and live read-back; malformed and unreadable graphs are not reported as exhausted. Pure cases supplement rather than replace live acceptance of the native boundaries.
-- SC-005: The architecture has exactly one persistent source of priority and dependency truth (GitHub Issues). No separate application, sync job, service, or priority metadata is required to maintain the fleet.
+- SC-001: Native repository trees remain unchanged after account enrollment and global reprioritization; the global ready order restricts to each native local ready order.
+- SC-002: The example and a second arbitrary compatible interleaving are produced from the agenda; local and global edits exhibit the precise effects in US1–US2, including closure without advancing a cutoff.
+- SC-003: Native dependency changes, work intake and completion are observed from a fresh client without extra priority, dependency or membership synchronization writes.
+- SC-004: All five scenarios pass at the public command boundary, including native GitHub read-back for real mutations. No inaccessible or malformed input is silently treated as completed work.
+- SC-005: Only the cross-repository interleaving decisions are additional persistent order information. There is no mirrored order, copied graph, external app, synchronization service, or destructive dequeue/claim mechanism.
 
 ## Spec Kit delivery ownership
 
-This file is the durable product specification, analogous to [001-issue-owned-execution](../001-issue-owned-execution/spec.md). Active delivery plans, tasks, acceptance evidence and progress must be held on the actual owning work-unit issue(s) in the itree tree under [CONTRIBUTING.md](../../CONTRIBUTING.md), not duplicated in a repo-local tracker. Use this contract at intake; do not create an independent queue or planning system to implement it.
+This is the durable product specification, analogous to [001-issue-owned-execution](../001-issue-owned-execution/spec.md). Active delivery plans, tasks and evidence belong to the actual owning work-unit issue(s) under [CONTRIBUTING.md](../../CONTRIBUTING.md). The agenda is not a work-unit backlog or a Spec Kit plan: it orders the existing work streams only. No live migration or implementation is claimed. The cutoff representation and exact CLI spelling are design proposals; their required observable semantics above must not be weakened during planning.
