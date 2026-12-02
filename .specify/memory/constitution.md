@@ -68,9 +68,11 @@ version and code revision examined so another reviewer can reproduce the decisio
 ### V. Use Spec Kit within the selected work unit
 
 Use upstream Spec Kit prompts, templates, harness integrations, and workflow execution
-for stages of the selected issue. itree supplies the issue context and records each
-accepted result on GitHub. A stage that loses a concurrent edit or whose result cannot
-be confirmed remains incomplete.
+for stages of the selected issue. itree supplies the issue context. Agents perform the
+planning and publish accepted results to the live GitHub issue. Delegate semantic
+reconciliation of competing changes to a subagent; the coordinating agent publishes
+and verifies the result. Automate deterministic operations that reduce agent work.
+A stage whose publication fails or remains unconfirmed is incomplete.
 
 Every project uses this workflow. Express its priorities and prerequisites in the
 itree issue tree and the selected issue's Spec Kit tasks. When another instruction
@@ -125,4 +127,8 @@ until enrolled; current implementation and command documentation must converge o
 model. NS-002, NS-003, native blockers, issue-owned execution and independent acceptance
 are unchanged.
 
-**Version**: 3.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-01
+The 2026-12-02 [agent-owned planning amendment](https://github.com/dzackgarza/itree/issues/64)
+assigns semantic reconciliation to agents under Principle V. The issue remains the
+single current work package; native issue and task ordering are unchanged.
+
+**Version**: 4.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02
