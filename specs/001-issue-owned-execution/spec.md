@@ -22,22 +22,27 @@ new plan on the issue. Discard the temporary directory. Before any code merges, 
 same issue from a fresh session. It must return the changed plan, the original acceptance
 conditions, and the prior task state. If the GitHub write failed, the new session must
 recover the last confirmed state and allow the incomplete stage to resume.
-[Work-package contract](https://github.com/dzackgarza/itree/issues/65) · [Stage storage](https://github.com/dzackgarza/itree/issues/71)
+[Work-package contract](https://github.com/dzackgarza/itree/issues/65) · [Stage integration](https://github.com/dzackgarza/itree/issues/69)
 
-### US2. Edit the same issue from two sessions
+### US2. Reconcile changed work with a subagent
 
-A planner edits the plan while an implementer completes a task. Both read the same
-issue body. After the planner's final read, the implementer writes the task change and
-receives confirmation. The planner then submits the plan based on its earlier read.
+A planner prepares a plan. While that work is underway, another contributor
+reports a changed requirement or completion of a task. The coordinating agent
+assigns a subagent to examine the original contract, live issue, proposed plan,
+and evidence. The subagent identifies affected requirements and tasks, preserves
+valid work, and corrects incompatible parts of the proposal. The coordinator
+publishes the reconciled content to the issue using the existing GitHub tools
+and verifies the result. Parallel contributors submit proposals and findings to
+the coordinator; they do not independently replace the current issue body.
 
-The confirmed task change must survive. The plan change must either appear alongside
-it or produce an explicit conflict that leaves the planning stage incomplete. A fresh
-read must show the original objective and acceptance conditions byte for byte. Repeat
-the case with two incompatible edits to the same plan passage. Silent replacement
-fails acceptance. Even a final reread can precede another writer's confirmed edit;
-the write itself must preserve that edit or report a conflict. This protects the
-handoff promised by NS-002.
-[Concurrent-write acceptance case](https://github.com/dzackgarza/itree/issues/71#issuecomment-7078688738)
+The acceptance case must involve a semantic change, not only independent edits
+to different text ranges. A new requirement that invalidates a previously planned
+task changes that task's acceptance and its evidence obligations. A confirmed
+completion result that still satisfies the contract remains recorded. A fresh
+session recovers the resulting plan, tasks, and original contract from the issue.
+A failed or observed conflicting publication leaves the stage incomplete.
+[Current integration contract](https://github.com/dzackgarza/itree/issues/64) ·
+[Stage integration](https://github.com/dzackgarza/itree/issues/69)
 
 ### US3. Select a work unit, then a task
 
@@ -88,7 +93,7 @@ and the evidence required by NS-003. [Resume contract](https://github.com/dzackg
 | ID | Required behavior | Acceptance |
 | --- | --- | --- |
 | FR-001 | GitHub owns the active work package. Preserve the original contract and keep current requirements, plan, task IDs, prerequisites, and task state in the issue body. Link research, decisions, findings, and evidence through its comments. | US1, US2 |
-| FR-002 | Materialize the selected issue in a temporary directory outside the repository. Reuse the upstream stage there, reconcile the result with live GitHub state, and confirm it before advancing. A fresh session selects work by issue reference. | US1, US2, US5 |
+| FR-002 | Run the upstream stage using the selected live issue. Materialize disposable files only for upstream scripts that need them. Delegate semantic reconciliation of competing changes to a subagent; the coordinating agent publishes and verifies the result using existing GitHub tools. A fresh session selects work by issue reference. | US1, US2, US5 |
 | FR-003 | Use native blockers for whole-work-unit prerequisites and tree preorder among eligible work units. Resolve internal prerequisites within their owning issue. Report a cycle or missing task by identifier. | US3 |
 | FR-004 | Compare delivered work with every original acceptance condition and the claimed contribution to the project's goal. Identify the exact contract version, code revision, and evidence reviewed. An independent reviewer must be able to retrieve them after the issue changes. | US4 |
 | FR-005 | Reuse the pinned upstream prompts, templates, harness adapters, and workflow engine. Add itree commands through an extension and adapt prompt or template behavior through a preset where needed. Bind mandatory hooks to an executing workflow step. | US1, US5 |
@@ -106,7 +111,9 @@ to its latest text cannot establish what the reviewer accepted. [Storage decisio
 ### Decision on upstream reuse
 
 Use the upstream extension and preset interfaces and run the adapted stages on the
-upstream engine. The reuse record identifies which components have been inspected or
+upstream engine. Agents perform planning, reconciliation and independent review;
+use deterministic code for issue traversal, explicit prerequisite calculation,
+and mechanical input/output required by the upstream tools. The reuse record identifies which components have been inspected or
 executed and which behaviors itree must supply. A mandatory hook registration can
 return instructions for an agent. Acceptance requires observation of execution and its
 effect on stage progression. The documented interfaces support this design without a
@@ -116,8 +123,7 @@ fork. Reconsider that decision only against a specific, demonstrated incompatibi
 ## Success criteria
 
 - **SC-001 (US1, US2).** With no earlier checkout or run state, a second contributor can
-  recover the original request and every confirmed change from the issue. The late
-  concurrent edit survives the exact interleaving in US2.
+  recover the original request and every confirmed change from the issue. The reconciled issue retains valid completed work and repairs obligations affected by the changed requirements in US2.
 - **SC-002 (US3).** A maintainer can explain the selected work unit from native blockers
   and preorder, and the selected task from that issue's list. The interleaved case
   produces a diagnostic without changing either issue's blockers.
