@@ -45,11 +45,7 @@ def _integer(value: JsonValue, context: str) -> int:
 
 
 from .models import (
-    ActionsJobMetadata,
-    CollaboratorPermission,
-    CommentHistory,
     CommitSha,
-    GithubActor,
     GithubBlob,
     GithubCommit,
     GithubContentFile,
@@ -76,11 +72,6 @@ from .models import (
     RepoRef,
     RoutedOwnerResolution,
     RoutedOwnerState,
-    StageHttpApplied,
-    StageHttpIndeterminate,
-    StageHttpOutcome,
-    StageIndeterminateReason,
-    StageHttpRejected,
 )
 
 REPO_GRAPH_QUERY = """
@@ -163,10 +154,6 @@ class GithubApiError(RuntimeError):
     def __init__(self, diagnostic: str, status: int | None) -> None:
         self.status = status
         super().__init__(diagnostic)
-
-
-class SealHistoryUnavailable(RuntimeError):
-    pass
 
 
 class GitRefLookupError(RuntimeError):
@@ -1410,195 +1397,6 @@ class GithubApi(BaseModel):
             json_body={"body": body},
         )
         return GithubIssue.model_validate(json.loads(proc.stdout))
-
-    def get_current_actor(self) -> GithubActor:
-        proc = self._exec("GET", "user")
-        return GithubActor.model_validate_json(proc.stdout)
-
-    def get_collaborator_permission(self, login: str) -> CollaboratorPermission:
-        assert login, login
-        path = f"repos/{self.owner}/{self.repo}/collaborators/{login}/permission"
-        proc = self._exec("GET", path)
-        return CollaboratorPermission.model_validate_json(proc.stdout)
-
-    def get_actions_job(self, job_id: int) -> ActionsJobMetadata:
-        assert job_id > 0, job_id
-        path = f"repos/{self.owner}/{self.repo}/actions/jobs/{job_id}"
-        proc = self._exec("GET", path)
-        return ActionsJobMetadata.model_validate_json(proc.stdout)
-
-    def get_actions_job_log(self, job_id: int) -> str:
-        assert job_id > 0, job_id
-        path = f"repos/{self.owner}/{self.repo}/actions/jobs/{job_id}/logs"
-        proc = self._run_api_command(
-            ["gh", "api", "--allow-escape-sequences", "-X", "GET", path],
-            path,
-            timeout=120,
-        )
-        return proc.stdout
-
-    def get_actions_job_step_log(self, job_id: int, step_number: int) -> str:
-        assert job_id > 0 and step_number > 0, (job_id, step_number)
-        path = f"repos/{self.owner}/{self.repo}/actions/jobs/{job_id}/steps/{step_number}/logs"
-        proc = self._run_api_command(
-            ["gh", "api", "--allow-escape-sequences", "-X", "GET", path],
-            path,
-            timeout=120,
-        )
-        return proc.stdout
-
-    def get_actions_run_job(self, run_id: int, job_node_id: str) -> ActionsJobMetadata:
-        assert run_id > 0 and job_node_id, (run_id, job_node_id)
-        path = f"repos/{self.owner}/{self.repo}/actions/runs/{run_id}/jobs?per_page=100"
-        proc = self._exec("GET", path)
-        payload = _object(json.loads(proc.stdout), "Actions run jobs")
-        jobs = TypeAdapter(tuple[ActionsJobMetadata, ...]).validate_python(
-            payload["jobs"]
-        )
-        return next(job for job in jobs if job.node_id == job_node_id)
-
-    def get_comment_history(self, native: IssueComment) -> CommentHistory:
-        cursor: str | None = None
-        total_count: int | None = None
-        exhausted = False
-        while True:
-            query = (
-                "query SubmissionMetadata($id: ID!, $after: String) {"
-                "node(id: $id) { ... on IssueComment {"
-                "userContentEdits(first: 100, after: $after) {"
-                "totalCount pageInfo { hasNextPage endCursor }"
-                "} } } }"
-            )
-            command = [
-                "gh",
-                "api",
-                "graphql",
-                "-f",
-                f"query={query}",
-                "-F",
-                f"id={native.node_id}",
-            ]
-            if cursor is not None:
-                command.extend(["-F", f"after={cursor}"])
-            result = self._run_api_command(command, "graphql", timeout=120)
-            documents = _graphql_pages(result.stdout)
-            if len(documents) != 1:
-                raise SealHistoryUnavailable(native.node_id)
-            document = documents[0]
-            data = _graphql_data(document, native.node_id)
-            if data["node"] is None:
-                raise SealHistoryUnavailable(native.node_id)
-            edits = _object(
-                _object(data["node"], "comment")["userContentEdits"], "edit history"
-            )
-            observed = _integer(edits["totalCount"], "edit totalCount")
-            if total_count is not None and total_count != observed:
-                raise SealHistoryUnavailable(native.node_id)
-            total_count = observed
-            page_info = _object(edits["pageInfo"], "edit history page info")
-            has_next = page_info["hasNextPage"]
-            assert isinstance(has_next, bool), has_next
-            if not has_next:
-                exhausted = True
-                break
-            next_cursor = page_info["endCursor"]
-            if (
-                not isinstance(next_cursor, str)
-                or not next_cursor
-                or next_cursor == cursor
-            ):
-                raise SealHistoryUnavailable(native.node_id)
-            cursor = next_cursor
-        assert total_count is not None and exhausted
-        return CommentHistory(
-            created_at=native.created_at,
-            updated_at=native.updated_at,
-            edit_total_count=total_count,
-            history_exhausted=exhausted,
-        )
-
-    @staticmethod
-    def _stage_outcome(response: str, exit_code: int, stderr: str) -> StageHttpOutcome:
-        headers, separator, body = response.partition("\n\n")
-        status_line = headers.splitlines()[0] if headers else ""
-        matched = re.fullmatch(r"HTTP/\S+ (?P<status>[1-5]\d{2})(?: .*)?", status_line)
-        if not separator or matched is None:
-            reason: StageIndeterminateReason = (
-                "nonzero_without_rejection"
-                if exit_code != 0
-                else "no_usable_http_response"
-            )
-            return StageHttpIndeterminate(
-                reason=reason,
-                diagnostic=f"exit={exit_code}; stderr={stderr.strip()!r}; response={response[:200]!r}",
-            )
-        status = int(matched["status"])
-        if status >= 400:
-            return StageHttpRejected(
-                status=status,
-                diagnostic=f"HTTP {status}; exit={exit_code}; response={body[:1000]!r}",
-            )
-        if exit_code != 0 or status < 200 or status >= 300:
-            return StageHttpIndeterminate(
-                reason="nonzero_without_rejection",
-                diagnostic=f"HTTP {status}; exit={exit_code}; stderr={stderr.strip()!r}",
-            )
-        return StageHttpApplied(response_body=body)
-
-    def _run_stage_mutation(
-        self, method: str, path: str, payload: JsonObject
-    ) -> StageHttpOutcome:
-        command = ["gh", "api", "--include", "-X", method, path, "--input", "-"]
-        try:
-            result = subprocess.run(
-                command,
-                text=True,
-                capture_output=True,
-                check=False,
-                timeout=30,
-                input=json.dumps(payload),
-            )
-        except subprocess.TimeoutExpired:
-            return StageHttpIndeterminate(
-                reason="timeout_after_invocation",
-                diagnostic=f"{method} {path} timed out after invocation",
-            )
-        except KeyboardInterrupt:
-            return StageHttpIndeterminate(
-                reason="interrupted_after_invocation",
-                diagnostic=f"{method} {path} was interrupted after invocation",
-            )
-        return self._stage_outcome(result.stdout, result.returncode, result.stderr)
-
-    def post_stage_comment(self, number: int, body: str) -> StageHttpOutcome:
-        return self._run_stage_mutation(
-            "POST",
-            f"repos/{self.owner}/{self.repo}/issues/{number}/comments",
-            {"body": body},
-        )
-
-    def patch_stage_body(self, number: int, body: str) -> StageHttpOutcome:
-        return self._run_stage_mutation(
-            "PATCH", f"repos/{self.owner}/{self.repo}/issues/{number}", {"body": body}
-        )
-
-    def dispatch_stage_drain(self, issue_node_id: str, issue_number: int) -> None:
-        assert issue_node_id and issue_number > 0, (issue_node_id, issue_number)
-        self._run_api_command(
-            [
-                "gh",
-                "workflow",
-                "run",
-                "itree-issue-writer.yml",
-                "-f",
-                f"issue_node_id={issue_node_id}",
-                "-f",
-                f"issue_number={issue_number}",
-            ],
-            "itree-issue-writer.yml",
-            timeout=30,
-        )
-
 
 def settle_parent(
     *,

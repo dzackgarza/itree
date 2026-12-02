@@ -18,21 +18,22 @@ Register `speckit.itree.work` through one upstream extension. In Claude Code the
 rendered command is `/speckit-itree-work`, in Codex it is `$speckit-itree-work`, and
 in OpenCode it is `/speckit.itree.work`. Each accepts the qualified issue reference.
 Use the upstream adapter for each harness and preserve its existing settings. The
-session-start handler loads context when the issue is known. Invocation with an
-explicit reference must resolve that issue even in an already running session.
+session-start handler initializes prerequisites. Invocation with an explicit
+reference loads that issue even in an already running session.
 
 Pass stage-specific harness and model choices through the pinned workflow's supported
 inputs. Independent read or research steps may run in parallel and join at a review
-gate. Each resulting edit still goes through the same issue writer. If the repository
+gate. Contributors return proposals to the coordinating agent, which publishes the issue. If the repository
 has no approved north-star agenda, elicit the maintainer's goals and approval before
 assigning an intake item a contribution. Preserve its original request during that step.
 
-Materialize only the selected issue in a private temporary directory outside the
-checkout. Pass its absolute path as `SPECIFY_FEATURE_DIRECTORY` and set
+When an upstream script needs files, materialize only the selected issue in a private
+temporary directory outside the checkout. Pass its absolute path as `SPECIFY_FEATURE_DIRECTORY` and set
 `SPECIFY_FEATURE_NO_PERSIST=1`. Adapt the upstream specify prompt's explicit feature
 pointer write as well. The stage must leave the project's feature selection alone.
-Reconcile the changed sections and record research or large evidence in comments.
-Confirm the resulting issue data and its comment references before reporting success.
+Delegate reconciliation of competing proposals to a subagent. The coordinator publishes
+current content and linked research/evidence through GitHub, verifies the result, and
+discards temporary files.
 
 Dispatch registered mandatory hooks as executing upstream workflow steps with the
 qualified issue reference. Capture the command's outcome. A missing executable or
@@ -42,14 +43,10 @@ applicable hook once per attempt through a single execution path.
 
 ## Recovery of external effects
 
-An attempt may have posted a comment before a later body write fails, or GitHub may
-have applied a write whose reply was lost. Return the issue, attempt, confirmed effects,
-uncertain effect, and outstanding effects. On resume, read the body and relevant
-comments by attempt ID. Reuse a confirmed effect. An unresolved result leaves the
-stage incomplete. Posting evidence alone cannot advance the stage.
+Read the live issue and relevant comments on resume. Reconcile any competing
+changes through a subagent and preserve valid published results. A failed or
+unconfirmed publication leaves the stage incomplete.
 
-The race and admission conditions for issue-body mutations are specified in
-[the research decisions](../research.md). The close operation must likewise revalidate
-the reviewed contract under the applicable write boundary. Task marks, hook success
+The close operation must revalidate the reviewed contract against the current issue. Task marks, hook success
 and a checked review form cannot substitute for the review record in the
 [data model](../data-model.md).

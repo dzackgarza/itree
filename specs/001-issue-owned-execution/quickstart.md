@@ -5,7 +5,7 @@ The issue needs an original contract with independently checkable acceptance con
 a north-star contribution, a plan and tasks. Give one task two prerequisites. Keep one
 original condition deliberately unmet for the closure check. Use the implementation
 revision under review with Python 3.14, uv, an authenticated GitHub CLI, the pinned
-Spec Kit runtime, and the generated itree extension, preset and writer workflow.
+Spec Kit runtime and the generated itree extension.
 The commands below exercise the planned integration when those components have landed.
 
 ## Record the starting point
@@ -14,7 +14,7 @@ Set `ITREE_ACCEPTANCE_REPO` to the repository slug, `ITREE_ACCEPTANCE_NUMBER` to
 the issue number and `ITREE_SOURCE` to the absolute path of the itree implementation
 checkout. Run these blocks from the fixture checkout in one shell. This gives the
 command the fixture's governing documents while loading itree from the revision under
-review. The fixture owner enrolls editors in the writer for the duration of the stage.
+review. One coordinating agent publishes the issue content.
 
 ```sh
 issue_ref="${ITREE_ACCEPTANCE_REPO}#${ITREE_ACCEPTANCE_NUMBER}"
@@ -35,16 +35,14 @@ source. A correct URL alone is insufficient for an input the agent must read.
 
 Use the pinned `specify` executable in a fixture initialized with its Claude
 integration. Point
-`ITREE_EXTENSION_DIR` and `ITREE_PRESET_DIR` to the packaged artifact directories.
+`ITREE_EXTENSION_DIR` to the packaged extension directory.
 These upstream commands install the resources and render the commands for each
-harness. The product installer must also place the issue writer in the fixture's
-default branch. Invoke each generated command with the actual issue reference.
+harness. Invoke each generated command with the actual issue reference.
 
 ```sh
 specify integration install codex
 specify integration install opencode
 specify extension add "$ITREE_EXTENSION_DIR" --dev
-specify preset add --dev "$ITREE_PRESET_DIR"
 for harness in claude codex opencode; do
   specify integration use "$harness"
 done
@@ -65,39 +63,28 @@ done
    execution with the issue reference, an incomplete attempt on GitHub, and no
    dependent-stage effects.
 3. Correct the failing hook in the fixture. Resume the issue from a fresh session.
-   Check the confirmed effects and attempt IDs in the issue and comments. Only the
+   Check the published stage results and evidence in the issue and comments. Only the
    incomplete work should execute. Also exercise local engine resume with its previous
    run ID. Capture the harness, upstream revision, exit results, timestamps and GitHub
    evidence links. Accounts of generated files alone do not meet harness acceptance.
 
-## Two writers (US2)
+## Reconciliation (US2)
 
-Use two sessions for the same issue. Let A prepare a plan edit from the baseline and
-hold its proposal. Have B submit a task completion and wait for the writer's confirmation.
-Submit A's original proposal without reloading the base. Read the live plan and task
-from a third session. Compare the original contract byte for byte. Repeat with the
-maintainer supplying B's edit through the comment interface. To submit a prepared
-request or wake the writer explicitly, use:
+Give a planner a live issue with an unfinished task. While a planning proposal is
+being prepared, let a contributor report completion evidence or a changed
+requirement. Ask a subagent to reconcile the proposal with the actual current issue,
+original contract and evidence. The coordinating agent publishes its result:
 
 ```sh
-gh issue comment "$ITREE_ACCEPTANCE_NUMBER" --repo "$ITREE_ACCEPTANCE_REPO" --body-file "$ITREE_PROPOSAL_FILE"
-gh workflow run itree-issue-writer.yml --repo "$ITREE_ACCEPTANCE_REPO" -f issue_number="$ITREE_ACCEPTANCE_NUMBER"
+gh issue view "$ITREE_ACCEPTANCE_NUMBER" --repo "$ITREE_ACCEPTANCE_REPO" --json body,comments
+gh issue edit "$ITREE_ACCEPTANCE_NUMBER" --repo "$ITREE_ACCEPTANCE_REPO" --body-file "$ITREE_RECONCILED_BODY"
 gh issue view "$ITREE_ACCEPTANCE_NUMBER" --repo "$ITREE_ACCEPTANCE_REPO" --json body,comments
 ```
 
-Set `ITREE_PROPOSAL_FILE` to the Markdown file containing the complete proposal
-described in the [writer contract](contracts/issue-writer.md). The result must
-include B's confirmed mark and either A's compatible plan change or an explicit
-conflict with A's attempt still incomplete. Next have A and B replace the same passage
-with different text. Confirm that the earlier accepted text survives. Replay a
-confirmed request and check that it produces no second effect.
-
-Exercise the tighter read/write race through the public CLI and a controlled GitHub
-transport: pause a writer immediately after its final GET, start the other writer,
-and observe that the second PATCH cannot pass it. Release the first writer and check
-both accepted edits in a fresh read. Also interrupt after GitHub applies a PATCH but
-before local confirmation; resume and check that the operation is recovered once.
-Keep this deterministic transport evidence alongside the real two-session run.
+The resulting issue must preserve the original contract and valid completion evidence.
+If a changed requirement invalidates prior work, the resulting plan and tasks must
+contain the actual remediation. Recover the result from a fresh session. The
+coordinator must leave the stage incomplete if publication fails.
 
 ## Readiness and independent closure (US3, US4)
 

@@ -121,7 +121,7 @@ iteration and complete acceptance timing without reducing either test obligation
 
 The maintainer's 2026-12-01 account-wide ordering decision amends NS-001 and Principle I:
 there is one native tree, and repository-scoped order and hierarchy are projections of
-it. The [account-wide tree specification](../../specs/002-account-wide-issue-tree/spec.md)
+it. The [account-wide tree specification](https://github.com/dzackgarza/itree/issues/81)
 records the design and adoption requirements. Existing standalone trees remain valid
 until enrolled; current implementation and command documentation must converge on this
 model. NS-002, NS-003, native blockers, issue-owned execution and independent acceptance

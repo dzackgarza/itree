@@ -16,44 +16,28 @@ requires repeating the affected compatibility checks.
 
 Use the qualified issue as input, load current data with `gh`, and materialize only
 that issue's data outside the checkout. The pinned helper supports an explicit
-feature directory and suppressing local feature selection. A preset must also replace
-the specify prompt's explicit pointer write. Store accepted changes in the issue body
+feature directory and suppressing local feature selection. The issue context instructs the agent to use the issue instead of the specify
+prompt's explicit feature-pointer write. Store accepted changes in the issue body
 and supporting decisions or evidence in linked comments. Keeping feature plans on
 implementation branches would require a new contributor to locate an unmerged branch
 to recover the current work.
-[Stage storage](https://github.com/dzackgarza/itree/issues/71) · [Feature resolution](https://github.com/github/spec-kit/blob/a4d571229e164e440f8950cac034607bae7b7518/scripts/python/common.py)
+[Stage integration](https://github.com/dzackgarza/itree/issues/69) · [Feature resolution](https://github.com/github/spec-kit/blob/a4d571229e164e440f8950cac034607bae7b7518/scripts/python/common.py)
 
-## Serialize all body edits during a stage
+## Reconcile changes using agents
 
-**Editing policy, adopted 2026-11-27.** While a stage is active, contributors,
-automation, and maintainers submit edits to the same writer for that issue. A stage
-can prepare a proposal while another stage is working. Only the writer performs the
-final read, reconciliation, body mutation and confirmation. A direct browser or API
-edit bypasses this protocol. Begin an editing session only when every body editor
-will participate. GitHub administrators retain their underlying permissions.
-
-The REST endpoint accepts a replacement body. Its documentation and GraphQL's
-`UpdateIssueInput` expose no expected body version for this operation. A request ID
-or a timestamp comparison before a PATCH cannot exclude a later writer. Repeated
-reads, individual checkout locks, and moving current tasks to Git would each leave
-one of the specified requirements unmet.
-[REST update](https://docs.github.com/en/rest/issues/issues#update-an-issue) · [GraphQL input](https://docs.github.com/en/graphql/reference/input-objects#updateissueinput) · [Late-write case](https://github.com/dzackgarza/itree/issues/71#issuecomment-7078688738)
-
-Use a repository-owned GitHub Actions writer with one concurrency group per issue
-node ID. Persist proposals as issue comments before waking the writer. Use issue
-comment events and explicit workflow dispatch for wake-up and recovery. Each run
-drains pending authorized requests; its request queue lives in GitHub comments.
-This matters because Actions can replace a pending run. A lost or coalesced wake-up
-must leave the proposal available for the next drain. Give the runner the issue write
-permission it needs. Validate the submitting actor's authority and parse each proposal
-as data. Preserve normal issue-body editing between managed sessions, with entry and
-release coordinated through the writer. The full mutation contract defines retry and
-conflict behavior. [Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) · [Mutation contract](contracts/issue-writer.md)
+The coordinating agent delegates competing changes to a subagent with the live issue,
+original contract, proposed changes and evidence. It publishes the reconciled result
+through the ordinary GitHub issue interface. Parallel contributors supply proposals
+and findings rather than replacing the issue body independently. Read back the result
+before advancing. GitHub's update API accepts a replacement body; publication must
+not be mistaken for a proof that concurrent changes agree.
+[REST update](https://docs.github.com/en/rest/issues/issues#update-an-issue) ·
+[Current contract](https://github.com/dzackgarza/itree/issues/64)
 
 ## Reuse execution machinery and enforce mandatory hooks
 
-Package an upstream extension for itree's commands and a preset for narrow prompt or
-template substitutions. Use the same definitions to render Claude Code, Codex and
+Use the upstream extension for itree's commands and supply issue ownership through
+its work prompt. Use upstream presets for other narrow prompt substitutions where needed. Use the same definitions to render Claude Code, Codex and
 OpenCode entry points. Extend the pinned workflow using its existing steps, gates and
 loops for analysis and convergence. Execute mandatory hooks in a step that can fail.
 The upstream hook executor returns invocation information and delegates execution.
@@ -107,8 +91,8 @@ second reuse registry.
 | Reproducible runtime | `pyproject.toml`; `specify` entry point | Direct | Pin the exact Git revision in `pyproject.toml` and `uv.lock`; future agents execute the behavior examined by the roadmap instead of a different release. |
 | Existing governing constitution | `specify init`; `.specify/memory/constitution.md`; command constitution reads | Wrapped | Keep the ratified constitution and add its opening full-read list. Upstream would create another constitution; the wrapper exposes the existing authority. |
 | Command prompts | `templates/commands/{specify,clarify,plan,tasks,checklist,analyze,converge,implement,constitution}.md` | Direct with presets | Change only issue ownership, goal alignment, storage, and convergence inputs required by #64 while retaining the remaining literal prompt control flow. Owners: #69, #70, #66, #73, #74. |
-| Templates and prerequisite scripts | `templates/`; `scripts/python/` | Direct | Reuse template resolution and helper behavior for issue-materialized stages instead of maintaining parallel scripts. Owners: #69, #70, #71. |
-| Temporary feature storage | `scripts/python/common.py:get_feature_paths`; `SPECIFY_FEATURE_DIRECTORY`; `SPECIFY_FEATURE_NO_PERSIST=1` | Direct | Materialize only the selected issue in scratch storage, suppress the upstream active-feature pointer, reconcile accepted results to GitHub, and discard scratch state. Owner: #71. |
+| Templates and prerequisite scripts | `templates/`; `scripts/python/` | Direct | Reuse template resolution and helper behavior for issue-materialized stages instead of maintaining parallel scripts. Owners: #69, #70. |
+| Temporary feature storage | `scripts/python/common.py:get_feature_paths`; `SPECIFY_FEATURE_DIRECTORY`; `SPECIFY_FEATURE_NO_PERSIST=1` | Direct | Materialize only the selected issue in scratch storage, suppress the upstream active-feature pointer, reconcile accepted results to GitHub, and discard scratch state. Owner: #69. |
 | Claude Code integration | `specify init --integration claude` and its renderers | Direct | Reuse generated skills and settings without overwriting `AGENTS.md` or `CLAUDE.md`. Owner: #68. |
 | Codex integration | `specify integration install codex` and its renderers | Direct | Reuse the native skills, hooks, and configuration surface. Owner: #68. |
 | OpenCode integration | `specify integration install opencode` and its renderers | Direct | Reuse native commands, runtime plugins, and configuration. Owner: #68. |
@@ -119,9 +103,9 @@ second reuse registry.
 | Workflow backend | `src/specify_cli/workflows/engine.py`; `specify workflow run/resume` | Direct | Retain upstream steps, loops, gates, and resume behavior while defining the issue-owned analysis and convergence stages omitted by the bundled Speckit workflow. Owner: #74. |
 | Extension hook registration | `ExtensionManifest`, `ExtensionManager`, `.specify/extensions.yml`, `before_*` and `after_*` | Direct | Keep upstream registration and condition data so stages expose the same extension surface. Owner: #75. |
 | Mandatory hook execution | `HookExecutor.execute_hook`; workflow `shell` and `command` steps; event scripts | Wrapped | Execute hooks in a status-bearing step because upstream returns invocation information for an agent rather than running the hook. Owners: #74, #75. |
-| GitHub body and comment persistence | Upstream feature-directory file reads and writes | New adapter at the upstream boundary | Materialize from the selected live issue and write accepted stage results back to its four sections and comments; upstream has no GitHub issue store. Owners: #65, #71. |
+| GitHub body and comment persistence | Upstream feature-directory file reads and writes | Agent instructions | The agent uses the live issue as its work package and publishes through GitHub. A subagent reconciles competing changes. Supply disposable files when an upstream script requires them. Owners: #65, #69. |
 | Original contract as analysis intent | `templates/commands/analyze.md` and `converge.md` | Direct with preset substitution | Supply the immutable original-contract section alongside spec, plan, and tasks; upstream has no input for that separate contract. Owners: #66, #73. |
-| Convergence without duplicate tasks | `templates/commands/converge.md` | Direct with new reconciliation behavior | Match findings to unfinished tasks before appending; upstream appends a fresh convergence phase on every run. Owner: #73. |
+| Convergence without duplicate tasks | `templates/commands/converge.md` | Direct with agent instructions | Match findings to unfinished tasks before appending; upstream appends a fresh convergence phase on every run. Owner: #73. |
 | Issue-local task prerequisites | `templates/commands/tasks.md`; `templates/tasks-template.md` | New issue-local scheduler | Retain stable task records but compute prerequisites inside the issue because upstream task lines and native whole-issue blockers do not express them. Owner: #67. |
 | North-star alignment | Constitution prompts, lifecycle stages, and issue-owned requirement records | New domain behavior within upstream stages | Require a causal goal relation for every issue and task, with approved provenance; upstream supplies no user-governed north-star model. Owners: #70, #66, #73. |
 | Intake and semantic completion | `itree new`, native sub-issues/blockers, `itree close` | New domain behavior at existing itree commands | Keep one issue per independent work unit and require full original-contract evidence for close; upstream has no matching authority model. Owners: #72, #73. |
