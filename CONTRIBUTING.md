@@ -9,10 +9,12 @@ that the contribution must serve.
 **SPEC001 — Keep the current work in its issue.** Use the issue reference wherever a
 Spec Kit template asks for the feature identity. Fill in the templates from the live
 issue. Use the issue body for the current version and link to comments with detailed
-evidence. Preserve edits made after the stage read the issue, including edits made
-between the final read and the write. If preservation cannot be established, report
-the conflict and keep the stage incomplete. The integration specification gives the
-two-writer acceptance case. [Issue-owned execution](specs/001-issue-owned-execution/spec.md#us2-edit-the-same-issue-from-two-sessions)
+evidence. If competing changes affect the work, assign a subagent to reconcile the
+original contract, live issue, proposed changes and evidence. The coordinating agent
+publishes the reconciled result with the existing GitHub tools and verifies the
+update. Parallel contributors return proposed edits to that coordinator. A failed or
+conflicting publication leaves the stage incomplete.
+[Issue-owned execution](specs/001-issue-owned-execution/spec.md#us2-reconcile-changed-work-with-a-subagent)
 
 | Stage | What belongs in the work-unit issue |
 | --- | --- |
@@ -42,9 +44,9 @@ the prerequisite check from the repository root:
 On the project workstation, `~/ai/scripts/speckit-prerequisites` runs the same check
 from the installed Specify CLI with the same arguments.
 
-The checker confirms file availability. Read the files against the issue to verify
-their content. Transfer results back to the issue and confirm the update before
-discarding the working copy.
+The checker confirms file availability. Treat these files as disposable inputs and
+outputs of the upstream script. Publish any revised planning content to the owning
+issue, verify the update, and discard the files. Each later stage reads the live issue.
 
 ## Proving a change
 
