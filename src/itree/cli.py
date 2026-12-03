@@ -1022,12 +1022,16 @@ def next(
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
 
-    pending = GithubApi.from_repo_ref(repo_ref).pending_closing_prs()
-    awaiting = []
+    pending_by_repo: dict[str, dict[int, tuple[int, ...]]] = {}
+    awaiting: list[tuple[TreeNode, tuple[int, ...]]] = []
     node = None
     for candidate in ready_work_units(tree_node, dag):
-        if candidate.issue.number in pending:
-            awaiting.append(candidate)
+        slug = candidate.issue.repository_slug.casefold()
+        if slug not in pending_by_repo:
+            pending_by_repo[slug] = GithubApi.from_repo_ref(RepoRef.parse(slug)).pending_closing_prs()
+        prs = pending_by_repo[slug].get(candidate.issue.number)
+        if prs is not None:
+            awaiting.append((candidate, prs))
             continue
         node = candidate
         break
@@ -1050,9 +1054,11 @@ def next(
                 if readiness.state == ReadinessState.blocked:
                     blocked_work_units.append((candidate, readiness))
 
-            for candidate in awaiting:
-                prs = ", ".join(f"#{pr}" for pr in pending[candidate.issue.number])
-                print(f"#{candidate.issue.number} {candidate.issue.title} waits for review in {prs}")
+            for candidate, prs in awaiting:
+                label = issue_label(dag, candidate)
+                prefix = label.removesuffix(f"#{candidate.issue.number}")
+                pr_labels = ", ".join(f"{prefix}#{pr}" for pr in prs)
+                print(f"{label} {candidate.issue.title} waits for review in {pr_labels}")
 
             if not blocked_work_units:
                 print("No open work units found" if not awaiting else "No other ready work units found")
