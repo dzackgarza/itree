@@ -7,6 +7,22 @@ You keep stories, plans, proof obligations, and checklists *inside* each work-un
 
 The full organization model, repo state machine, guard rails, and proportionality doctrine live in [`src/itree/WORKFLOWS.md`](src/itree/WORKFLOWS.md) and print verbatim from `itree help model`.
 
+This repository is the canonical owner of [PR-scoping guidance](src/itree/PR_SCOPING.md), shipped in the package and available through `itree help pr-scoping`. A reachable open work-unit count is not a pending-PR count. At or above the configured threshold, `doctor`, `next`, `new`, `triage`, `tree`, `children`, `scan`, and placement/repair commands remind the operator on stderr; JSON remains parseable and write results remain unchanged. The reminder does not classify or modify issues.
+
+Both thresholds use only the operator's `~/.config/itree/config.toml` (defaults: 8). Repository keys are case-insensitive; an unmapped repository uses the global scalar, or the default if absent. Q001 is raised strictly above its resolved limit; the scoping reminder is inclusive.
+
+```toml
+max_open_work_units = 8
+pr_scoping_threshold = 8
+
+[max_open_work_units_by_repo]
+"dzackgarza/research" = 200
+
+[pr_scoping_threshold_by_repo]
+"dzackgarza/research" = 100
+```
+
+
 ## Install / invoke
 
 Canonical invocation is via `uvx` straight from GitHub — no install step:

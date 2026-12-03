@@ -66,14 +66,13 @@ class TestRepoHealth:
         assert health == RepoHealth(
             slug="o/clean",
             open_issues=3,
+            reachable_open_work_units=2,
             root_status="ok",
             error_count=0,
             next_work_unit=PresentReportRef(ref=cli.parse_ref("o/clean#2")),
         )
 
     def test_no_open_root_candidate_reports_e001(self) -> None:
-        # The only open issue hangs off a closed parent, so no open parentless
-        # root candidate exists at all -> E001.
         dag = _dag(
             "o/noroot",
             {1: _issue(1, "Ledger: o/noroot", state=IssueState.closed), 2: _issue(2, "WU", body=ACCEPTANCE)},
@@ -111,8 +110,6 @@ class TestDeferralLabelIsLoadBearing:
     """
 
     def _deferred_shelf_dag(self) -> RepoDag:
-        # #2 is an open milestone ledger with no open descendants, labeled with
-        # a *custom* label. The default "deferred" would NOT suppress it.
         return _dag(
             "o/deferred",
             {
@@ -129,8 +126,6 @@ class TestDeferralLabelIsLoadBearing:
         assert "I010" in codes and "W030" not in codes
 
     def test_default_label_does_not_suppress_a_custom_labeled_shelf(self) -> None:
-        # Negative control: with the default label the "epic"-labeled shelf is a
-        # dead grouping (W030), proving the label is load-bearing.
         report = generate_doctor_report(self._deferred_shelf_dag(), deferral_label="deferred")
         codes = {f.code for f in report.findings}
         assert "W030" in codes and "I010" not in codes
@@ -138,8 +133,6 @@ class TestDeferralLabelIsLoadBearing:
 
 class TestIssueBearingRepos:
     def test_skips_zero_issue_and_issues_disabled_repos(self) -> None:
-        # Real gh `repo list --json name,issues` payload shape; None means a
-        # repo with issues disabled, which has no open issues to scan.
         payload: list[dict] = [
             {"name": "active", "issues": {"totalCount": 3}},
             {"name": "empty", "issues": {"totalCount": 0}},
@@ -166,7 +159,6 @@ class TestRenderScan:
         assert "o/clean" in out and "root ok" in out and "next #2" in out
         assert "root E002" in out
         assert "o/gone   ERROR: gh api failed: Not Found" in out or "ERROR: gh api failed: Not Found" in out
-        # Both the ambiguous-root repo and the fetch-error repo are worst.
         assert "Worst repos (2)" in out
         assert "  o/broken" in out
         assert "  o/gone" in out

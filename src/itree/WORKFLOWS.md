@@ -69,7 +69,7 @@ It shows where the work already fits.
 $ itree new owner/repo "Cache the preview render"
 Nothing was created. Fit the new item into existing work FIRST.
 
-Open work units (2 = 2 pending PRs):
+Open work units (2):
   #3 Editor preview sync
   #4 Export command proof
 

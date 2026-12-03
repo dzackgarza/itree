@@ -33,7 +33,7 @@ def invoke(home: Path, config: str, *args: str) -> subprocess.CompletedProcess[s
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(config)
     env = dict(os.environ)
-    env["GH_CONFIG_DIR"] = str(Path.home() / ".config/gh")
+    env.setdefault("GH_CONFIG_DIR", str(Path.home() / ".config/gh"))
     env["HOME"] = str(home)
     return subprocess.run([sys.executable, "-m", "itree", *args], env=env,
                           text=True, capture_output=True, timeout=45, check=False)
@@ -49,7 +49,8 @@ def test_cli_threshold(tmp_path: Path, reachable_count: int, command: str, delta
     else:
         args.append("--json")
     result = invoke(tmp_path, f"pr_scoping_threshold = {threshold}\n", *args)
-    assert result.returncode == 1 if command == "new" else result.returncode in (0, 1, 2) if command == "doctor" else result.returncode == 0
+    expected = (1,) if command == "new" else (0, 1, 2) if command == "doctor" else (0,)
+    assert result.returncode in expected, result.stderr
     if command != "new":
         json.loads(result.stdout)
     else:
@@ -89,3 +90,17 @@ def test_guidance_help() -> None:
     assert "Review overhead is per-PR" in result.stdout
     assert "Direct to main" in result.stdout
     assert "root cause" in result.stdout
+
+
+def test_installed_wheel_guidance(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[1]
+    dist = tmp_path / "dist"
+    subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=root, check=True, timeout=45)
+    wheel, = dist.glob("*.whl")
+    target = tmp_path / "installed"
+    subprocess.run(["uv", "pip", "install", "--no-deps", "--target", str(target), str(wheel)], check=True, timeout=30)
+    result = subprocess.run([sys.executable, "-m", "itree", "help", "pr-scoping"],
+                            env={**os.environ, "PYTHONPATH": str(target)}, cwd=tmp_path,
+                            text=True, capture_output=True, check=True, timeout=15)
+    assert result.stdout == (target / "itree/PR_SCOPING.md").read_text()
+    assert result.stdout == (root / "src/itree/PR_SCOPING.md").read_text()
