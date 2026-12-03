@@ -23,7 +23,6 @@ from .models import (
     TreeNode,
 )
 
-# One network read per distinct routed owner, injected so doctor stays provable.
 RoutedOwnerResolver = Callable[[IssueRef], RoutedOwnerResolution]
 
 
@@ -447,9 +446,6 @@ def issue_only_dag(dag: RepoDag) -> RepoDag:
         for parent, children in dag.children_of.items()
         if parent in issues and any(child in issues for child in children)
     }
-    # Preserve dependencies that reference absent blockers so
-    # detect_dependency_errors can diagnose them as deleted_blocker.
-    # Drop dependencies where the blocked issue or a known blocker is a PR.
     dependencies = {
         issue: tuple(b for b in blockers if b not in dag.issues or not dag.issues[b].is_pull_request) for issue, blockers in dag.dependencies.items() if issue in issues
     }
@@ -516,6 +512,11 @@ def lacks_acceptance_criteria(body: str | None) -> bool:
     return not ("done when" in body_lower or "done criteria" in body_lower or "acceptance criteria" in body_lower or "acceptance" in body_lower)
 
 
+def open_work_unit_nodes(root: TreeNode) -> list[TreeNode]:
+    """Reachable open non-grouping issues, including malformed non-leaves."""
+    return [node for node in root.preorder() if node.issue.is_open and not is_grouping_issue(node.issue.title) and not node.issue.is_pull_request]
+
+
 def first_open_work_unit(root: TreeNode, dag: RepoDag | None = None) -> TreeNode | None:
     """Find the first open work-unit leaf in preorder, optionally filtering by readiness.
 
@@ -555,11 +556,37 @@ def find_root_ledger_candidates(dag: RepoDag) -> list[int]:
         for child in children:
             G.add_edge(parent, child)
 
-    # An issue whose parent is in another repository is ordered by that tree.
     return [n for n in G.nodes if G.in_degree(n) == 0 and dag.issues[n].is_open and n not in dag.foreign_parent]
 
 
-# Root-shape diagnostics, in the order the scan reports them as root_status.
+def reachable_issue_numbers(dag: RepoDag, root_number: int) -> set[int]:
+    """Collect one repository root's reachable issue numbers without recursion."""
+    reachable: set[int] = set()
+    pending = [root_number]
+    while pending:
+        number = pending.pop()
+        if number in reachable:
+            continue
+        reachable.add(number)
+        pending.extend(reversed(dag.children_of[number]))
+    return reachable
+
+
+def reachable_open_work_unit_count(dag: RepoDag) -> int | None:
+    """Count distinct open non-grouping issues reachable from a unique ledger."""
+    dag = issue_only_dag(dag)
+    roots = [
+        number for number in find_root_ledger_candidates(dag)
+        if is_root_ledger(dag.issues[number].title)
+    ]
+    if len(roots) != 1:
+        return None
+    return sum(
+        dag.issues[number].is_open and not is_grouping_issue(dag.issues[number].title)
+        for number in reachable_issue_numbers(dag, roots[0])
+    )
+
+
 ROOT_STATUS_CODES = ("E001", "E002", "E004")
 
 
@@ -588,6 +615,7 @@ def repo_health(
     return RepoHealth(
         slug=dag.slug,
         open_issues=sum(1 for issue in dag.issues.values() if issue.is_open),
+        reachable_open_work_units=reachable_open_work_unit_count(dag),
         root_status=root_status,
         error_count=report.metrics.errors,
         warning_count=report.metrics.warnings,
@@ -611,14 +639,12 @@ def generate_doctor_report(
     dag = issue_only_dag(dag)
     findings_list: list[Finding] = []
 
-    # 1. Build networkx directed graph
     G: nx.DiGraph[int] = nx.DiGraph()
     G.add_nodes_from(dag.issues.keys())
     for parent, children in dag.children_of.items():
         for child in children:
             G.add_edge(parent, child)
 
-    # 2. Cycle detection (Is it a DAG?)
     is_acyclic = nx.is_directed_acyclic_graph(G)
     if not is_acyclic:
         f_details = DIAGNOSTIC_CATALOG["E003"]
@@ -635,9 +661,6 @@ def generate_doctor_report(
             )
         )
 
-    # Native dependency errors are independent of parentage acyclicity. Report
-    # both graphs' defects in one doctor run instead of suppressing E014 when
-    # materializing the parentage tree would recurse.
     from .readiness import detect_dependency_errors
 
     dep_errors = detect_dependency_errors(dag)
@@ -684,13 +707,11 @@ def generate_doctor_report(
             )
         )
 
-    # 3. Discover candidates (parentless nodes in the DAG)
     candidates = find_root_ledger_candidates(dag)
 
     root_ref: IssueRef | None = None
     next_issue_ref: ReportRef = AbsentReportRef(reason="no_open_work_unit")
 
-    # Tree-scoped counters; zero when no acyclic root exists to measure.
     open_reachable_count = 0
     open_outside_count = 0
     open_work_unit_count = 0
@@ -722,14 +743,12 @@ def generate_doctor_report(
                 remediation=f_details["remediation"],
             )
         )
-        # Choose the first one to continue analysis
         root_num = sorted(candidates)[0]
         root_ref = IssueRef(repo_ref=dag.repo_ref, number=root_num)
     else:
         root_num = candidates[0]
         root_issue = dag.issues[root_num]
 
-        # Check if the root issue is a ledger (starts with Ledger:)
         if not is_root_ledger(root_issue.title):
             f_details = DIAGNOSTIC_CATALOG["E004"]
             findings_list.append(
@@ -745,26 +764,19 @@ def generate_doctor_report(
 
         root_ref = IssueRef(repo_ref=dag.repo_ref, number=root_num)
 
-    # Tree-dependent checks require an acyclic graph: materializing the root
-    # recurses through children_of and would not terminate on a cycle. E003
-    # above already reports the cycles.
     if root_ref is not None and is_acyclic:
         root_num = root_ref.number
 
-        # Build tree node
         tree_node = dag.materialize_root(root_num)
         tree_nodes = tree_node.preorder()
 
-        # Connectivity check: reachable nodes from root ledger
         reachable = nx.descendants(G, root_num) | {root_num}
 
-        # Collect open issues outside the root ledger
         unreachable_open = []
         for num, issue in sorted(dag.issues.items()):
             if issue.is_open and num not in reachable and num != root_num and num not in dag.foreign_parent:
                 unreachable_open.append(num)
 
-        # E010: unreachable open issues
         if unreachable_open:
             f_details = DIAGNOSTIC_CATALOG["E010"]
             evidence = [f'#{num} "{dag.issues[num].title}"' for num in unreachable_open]
@@ -779,7 +791,6 @@ def generate_doctor_report(
                 )
             )
 
-        # E011: parentless non-root open issues
         parentless_non_root = []
         for num, issue in sorted(dag.issues.items()):
             if issue.is_open and num != root_num and G.in_degree(num) == 0 and num not in dag.foreign_parent:
@@ -799,7 +810,6 @@ def generate_doctor_report(
                 )
             )
 
-        # E013: duplicate parent / multiple parents (in-degree > 1 in G)
         multiple_parents = [num for num in sorted(reachable) if G.in_degree(num) > 1]
         if multiple_parents:
             f_details = DIAGNOSTIC_CATALOG["E013"]
@@ -815,7 +825,6 @@ def generate_doctor_report(
                 )
             )
 
-        # E012: closed parent with open descendants
         closed_with_open_descendants = []
         for num, issue in sorted(dag.issues.items()):
             if not issue.is_open:
@@ -850,7 +859,6 @@ def generate_doctor_report(
                 )
             )
 
-        # Max depth check
         max_depth = 0
 
         def calculate_depths(node: TreeNode, current_depth: int) -> None:
@@ -875,8 +883,7 @@ def generate_doctor_report(
                 )
             )
 
-        # Find grouping issues, work units, and milestones.
-        work_unit_nodes: list[TreeNode] = []
+        work_unit_nodes = open_work_unit_nodes(tree_node)
         milestone_ledgers_in_tree = set()
         milestone_ledger_names = set()
         backlog_ledgers_in_tree = set()
@@ -890,14 +897,7 @@ def generate_doctor_report(
             elif is_backlog_ledger(title):
                 backlog_ledgers_in_tree.add(node)
 
-            if node.issue.is_open and not is_grouping_issue(title):
-                work_unit_nodes.append(node)
 
-        # W030: open grouping issue (other than the root) with no open descendants.
-        # A grouping carrying the deferral label is an intentional long-horizon
-        # shelf awaiting breakdown, not a dead one: it is reported as I010 instead.
-        # A grouping whose coordination contract routes its work to an owner in
-        # another repository is reported as I011 instead.
         dead_groupings = []
         deferred_groupings = []
         routed_groupings = []
@@ -980,7 +980,6 @@ def generate_doctor_report(
                 )
             )
 
-        # W041: active milestone without milestone ledger
         active_milestones = set()
         for issue in dag.issues.values():
             if issue.is_open and issue.milestone is not None:
@@ -1001,7 +1000,6 @@ def generate_doctor_report(
                 )
             )
 
-        # W040: milestone mismatch check
         mismatch_issues = []
         for ml_node in milestone_ledgers_in_tree:
             m_name = parse_milestone_ledger_name(ml_node.issue.title)
@@ -1042,7 +1040,6 @@ def generate_doctor_report(
                 )
             )
 
-        # E015: a work-unit issue must not be decomposed into child issues.
         decomposed_work_units = []
         for wu in sorted(work_unit_nodes, key=lambda w: w.issue.number):
             child_issues = [child for child in wu.children if child.issue.is_open]
@@ -1068,7 +1065,6 @@ def generate_doctor_report(
 
             findings_list.extend(redo_risk_questions(dag, work_unit_nodes, repo_files))
 
-        # W050: work-unit issues own their acceptance/proof boundary.
         missing_ac_findings = []
         open_work_units = work_unit_nodes
 
@@ -1089,7 +1085,6 @@ def generate_doctor_report(
                 )
             )
 
-        # Populate tree-scoped counters
         open_reachable_count = len([n for n in tree_nodes if n.issue.is_open])
         open_outside_count = len(unreachable_open)
         open_work_unit_count = len(open_work_units)
@@ -1127,7 +1122,6 @@ def generate_doctor_report(
                     )
                 )
 
-    # Determine status
     errors_count = sum(1 for f in findings_list if f.severity == "error")
     warnings_count = sum(1 for f in findings_list if f.severity == "warning")
 

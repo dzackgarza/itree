@@ -37,6 +37,7 @@ from .metrics import (
     load_config,
     measure_code_size,
     structure_questions,
+    scoping_reminder,
 )
 from .milestone import execute_milestone, preflight_milestone
 from .models import (
@@ -73,6 +74,8 @@ from .validate import (
     generate_doctor_report,
     is_grouping_issue,
     is_root_ledger,
+    reachable_issue_numbers,
+    reachable_open_work_unit_count,
     repo_health,
 )
 from .work import (
@@ -267,6 +270,33 @@ def help_model() -> None:
     print(doc, end="")
 
 
+@help_app.command(name="pr-scoping")
+def help_pr_scoping() -> None:
+    """Print the canonical, packaged pull-request scoping guidance."""
+    print(importlib.resources.files("itree").joinpath("PR_SCOPING.md").read_text(encoding="utf-8"), end="")
+
+
+def emit_scoping_reminder(repo: str, count: int, config: MetricsConfig | None = None) -> None:
+    message = scoping_reminder(repo, count, config if config is not None else load_config())
+    if message is not None:
+        print(message, file=sys.stderr)
+
+
+def remind_for_dag(dag: RepoDag, config: MetricsConfig | None = None) -> None:
+    """Consult the repository ledger, not a selected subtree or orphan."""
+    count = reachable_open_work_unit_count(dag)
+    if count is not None:
+        emit_scoping_reminder(dag.repo_ref.slug, count, config)
+
+
+def remind_after_write(repo: RepoRef) -> None:
+    """Read the actual resulting tree without changing a completed write's status."""
+    try:
+        remind_for_dag(build_dag(repo))
+    except Exception as error:
+        print(f"PR scoping advisory unavailable for {repo.slug}: {error}", file=sys.stderr)
+
+
 @help_app.command(name="milestone")
 def help_milestone() -> None:
     """Print the command-specific direct-root milestone placement rule."""
@@ -352,7 +382,7 @@ def print_placement_menu(slug: str, title: str, tree_node: TreeNode) -> None:
     work_units, groupings = candidate_sections(tree_node)
     print("Nothing was created. Fit the new item into existing work FIRST.\n")
     if work_units:
-        print(f"Open work units ({len(work_units)} = {len(work_units)} pending PRs):")
+        print(f"Open work units ({len(work_units)}):")
     else:
         print("Open work units:")
     print(candidate_lines(work_units))
@@ -368,19 +398,6 @@ def print_placement_menu(slug: str, title: str, tree_node: TreeNode) -> None:
     print("A full PR-sized unit (independently valuable, reviewable, own")
     print("acceptance criteria) -> create it under a grouping issue:")
     print(f'  itree new {slug} "{title}" --under {slug}#{grouping_number} --body "..."')
-
-
-def reachable_issue_numbers(dag: RepoDag, root_number: int) -> set[int]:
-    """Collect one repository root's reachable issue numbers without recursion."""
-    reachable: set[int] = set()
-    pending = [root_number]
-    while pending:
-        number = pending.pop()
-        if number in reachable:
-            continue
-        reachable.add(number)
-        pending.extend(reversed(dag.children_of[number]))
-    return reachable
 
 
 def issue_lines(issues: Sequence[GithubIssue]) -> str:
@@ -528,6 +545,7 @@ def new(
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(3)
+        remind_for_dag(dag)
         print_placement_menu(repo_ref.slug, title, dag.materialize_root(root_num))
         sys.exit(1)
 
@@ -560,6 +578,7 @@ def new(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+    remind_after_write(parent_ref.repo_ref)
 
 
 @app.command(group="Structural")
@@ -610,6 +629,7 @@ def milestone(
     dag = build_dag(inquiry.repo_ref, api=api)
 
     if under is None:
+        remind_for_dag(dag)
         print_milestone_placement(
             inquiry,
             dag,
@@ -641,6 +661,7 @@ def milestone(
     print(
         f"{request.repo_ref.slug}#{result.ledger.number} milestone={result.milestone.number}"
     )
+    remind_after_write(request.repo_ref)
 
 
 @app.command(group="Structural")
@@ -757,6 +778,7 @@ def absorb(
             sys.exit(3)
         print(f"Absorbed new content -> {target_ref.slug}")
     print(f"Next: itree doctor {target_ref.repo_ref.slug}")
+    remind_after_write(target_ref.repo_ref)
 
 
 @app.command(group="Structural")
@@ -799,6 +821,8 @@ def attach(
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
 
+    remind_after_write(req.parent.repo_ref)
+
 
 @app.command(group="Structural")
 def detach(
@@ -820,6 +844,8 @@ def detach(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+
+    remind_after_write(req.parent.repo_ref)
 
 
 @app.command(group="Structural")
@@ -875,6 +901,8 @@ def move(
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
 
+    remind_after_write(req.parent.repo_ref)
+
 
 @app.command(group="Query")
 def work(
@@ -920,6 +948,7 @@ def children(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+    remind_for_dag(dag)
 
     if recursive:
         nodes = tree_node.descendants()
@@ -956,6 +985,7 @@ def tree(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+    remind_for_dag(dag)
 
     if as_json:
         print(json.dumps(tree_node.model_dump(), indent=2))
@@ -1021,6 +1051,7 @@ def next(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+    remind_for_dag(dag)
 
     pending_by_repo: dict[str, dict[int, tuple[int, ...]]] = {}
     awaiting: list[tuple[TreeNode, tuple[int, ...]]] = []
@@ -1147,6 +1178,7 @@ def close(
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+    remind_after_write(issue_ref.repo_ref)
 
 
 def triage_root(dag: RepoDag) -> int:
@@ -1203,6 +1235,7 @@ def triage(
         if issue.is_open and n not in reachable
     ]
     tree_node = dag.materialize_root(root_num)
+    remind_for_dag(dag)
 
     if as_json:
         work_units, groupings = candidate_sections(tree_node)
@@ -1415,6 +1448,7 @@ def doctor(
         routed_owner_resolver=resolve_routed_owner,
     )
 
+    remind_for_dag(dag, config)
     if as_json:
         print(report.model_dump_json(indent=2))
     else:
@@ -1505,6 +1539,9 @@ def scan(
         routed_owner_resolver=resolve_routed_owner,
     )
 
+    for health in healths:
+        if health.reachable_open_work_units is not None:
+            emit_scoping_reminder(health.slug, health.reachable_open_work_units, config)
     if as_json:
         print(json.dumps(scan_payload(healths, fetch_errors), indent=2))
         return

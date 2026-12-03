@@ -12,14 +12,17 @@ import shutil
 import subprocess
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import DoctorReport, Finding, RepoDag
+from .models import DoctorReport, Finding, RepoDag, RepoRef
 from .validate import DIAGNOSTIC_CATALOG
 
 CONFIG_PATH = Path.home() / ".config" / "itree" / "config.toml"
+
+
+Threshold = Annotated[int, Field(ge=0, strict=True)]
 
 
 class MetricsConfig(BaseModel):
@@ -27,13 +30,51 @@ class MetricsConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    max_open_work_units: int = 8
+    max_open_work_units: Threshold = 8
+    max_open_work_units_by_repo: dict[str, Threshold] = Field(default_factory=dict)
+    pr_scoping_threshold: Threshold = 8
+    pr_scoping_threshold_by_repo: dict[str, Threshold] = Field(default_factory=dict)
     loc_per_work_unit: int = 400
     flat_children_ratio: float = 0.5
     flat_min_children: int = 6
     deferral_label: str = "deferred"
     decomposition_label: str = ""
     derived_state_labels: tuple[str, ...] = ()
+
+
+    @field_validator("max_open_work_units_by_repo", "pr_scoping_threshold_by_repo")
+    @classmethod
+    def normalize_repo_keys(cls, values: dict[str, int]) -> dict[str, int]:
+        normalized: dict[str, int] = {}
+        for slug, value in values.items():
+            key = RepoRef.parse(slug).slug.casefold()
+            if key in normalized:
+                raise ValueError(f"duplicate repository override: {slug}")
+            normalized[key] = value
+        return normalized
+
+    def resolve_threshold(
+        self, repo: str, field: Literal["max_open_work_units", "pr_scoping_threshold"]
+    ) -> tuple[int, str]:
+        overrides = self.max_open_work_units_by_repo if field == "max_open_work_units" else self.pr_scoping_threshold_by_repo
+        scalar = self.max_open_work_units if field == "max_open_work_units" else self.pr_scoping_threshold
+        key = repo.casefold()
+        if key in overrides:
+            return overrides[key], "per-repo"
+        return scalar, "global" if field in self.model_fields_set else "default"
+
+
+def scoping_reminder(repo: str, count: int, config: MetricsConfig) -> str | None:
+    """A structural count prompts consultation, not a semantic judgment."""
+    threshold, provenance = config.resolve_threshold(repo, "pr_scoping_threshold")
+    if count < threshold:
+        return None
+    return (
+        f"PR scoping: {repo} has {count} reachable open work units; "
+        f"pr_scoping_threshold={threshold} ({provenance}). "
+        "Consult `itree help pr-scoping` before deciding PR boundaries; "
+        "the count alone does not establish poor scoping."
+    )
 
 
 class PresentCodeSize(BaseModel):
@@ -94,11 +135,12 @@ def structure_questions(
     findings: list[Finding] = []
     open_work_units = report.metrics.open_work_units
 
-    if open_work_units > config.max_open_work_units:
+    limit, provenance = config.resolve_threshold(dag.repo_ref.slug, "max_open_work_units")
+    if open_work_units > limit:
         findings.append(
             _q_finding(
                 "Q001",
-                [f"{open_work_units} open work units exceed max_open_work_units={config.max_open_work_units}"],
+                [f"{open_work_units} open work units exceed max_open_work_units={limit} ({provenance})"],
             )
         )
 
@@ -115,7 +157,7 @@ def structure_questions(
     if report.root.kind == "present":
         root_num = report.root.ref.number
         open_children = [c for c in dag.children_of[root_num] if dag.issues[c].is_open]
-        open_reachable = report.metrics.open_issues_reachable_from_root - 1  # minus the root itself
+        open_reachable = report.metrics.open_issues_reachable_from_root - 1
         if len(open_children) >= config.flat_min_children and open_reachable > 0 and len(open_children) / open_reachable >= config.flat_children_ratio:
             findings.append(
                 _q_finding(

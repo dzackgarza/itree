@@ -23,7 +23,7 @@ def test_real_xdist_workers_share_the_explicit_controller_namespace(
             sys.executable,
             "-m",
             "pytest",
-            "tests/controller_probe/test_shared_execution.py",
+            "tests/controller_probe/shared_execution.py",
             "-n",
             "2",
             "--dist=loadgroup",
@@ -86,3 +86,22 @@ def test_controller_namespace_uses_native_temporary_directory(tmp_path: Path) ->
     owner = json.loads(controller.joinpath("owner.json").read_text())
     assert owner["root"] == str(controller)
     assert not controller.joinpath("creation-started").exists()
+
+
+def test_default_collection_does_not_run_worker_only_probe(tmp_path: Path) -> None:
+    environment = os.environ.copy()
+    environment.pop("ITREE_WORK_CONTROLLER_ROOT", None)
+    environment.pop("ITREE_WORK_FIXTURE_STATE", None)
+    environment["TMPDIR"] = str(tmp_path)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests"],
+        cwd=Path(__file__).parents[1],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "test_real_xdist_workers_share_the_explicit_controller_namespace" in result.stdout
+    assert "test_worker_starts_after_shared_readiness" not in result.stdout

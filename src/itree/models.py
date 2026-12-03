@@ -919,6 +919,7 @@ class RepoHealth(BaseModel):
 
     slug: str
     open_issues: int
+    reachable_open_work_units: int | None = None
 
     root_status: str
     error_count: int
