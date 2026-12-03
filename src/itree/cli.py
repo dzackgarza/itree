@@ -74,7 +74,8 @@ from .validate import (
     generate_doctor_report,
     is_grouping_issue,
     is_root_ledger,
-    issue_only_dag,
+    reachable_issue_numbers,
+    reachable_open_work_unit_count,
     repo_health,
 )
 from .work import (
@@ -283,11 +284,8 @@ def emit_scoping_reminder(repo: str, count: int, config: MetricsConfig | None = 
 
 def remind_for_dag(dag: RepoDag, config: MetricsConfig | None = None) -> None:
     """Consult the repository ledger, not a selected subtree or orphan."""
-    dag = issue_only_dag(dag)
-    roots = [n for n in find_root_ledger_candidates(dag) if is_root_ledger(dag.issues[n].title)]
-    if len(roots) == 1:
-        count = sum(dag.issues[n].is_open and not is_grouping_issue(dag.issues[n].title)
-                    for n in reachable_issue_numbers(dag, roots[0]))
+    count = reachable_open_work_unit_count(dag)
+    if count is not None:
         emit_scoping_reminder(dag.repo_ref.slug, count, config)
 
 
@@ -400,19 +398,6 @@ def print_placement_menu(slug: str, title: str, tree_node: TreeNode) -> None:
     print("A full PR-sized unit (independently valuable, reviewable, own")
     print("acceptance criteria) -> create it under a grouping issue:")
     print(f'  itree new {slug} "{title}" --under {slug}#{grouping_number} --body "..."')
-
-
-def reachable_issue_numbers(dag: RepoDag, root_number: int) -> set[int]:
-    """Collect one repository root's reachable issue numbers without recursion."""
-    reachable: set[int] = set()
-    pending = [root_number]
-    while pending:
-        number = pending.pop()
-        if number in reachable:
-            continue
-        reachable.add(number)
-        pending.extend(reversed(dag.children_of[number]))
-    return reachable
 
 
 def issue_lines(issues: Sequence[GithubIssue]) -> str:

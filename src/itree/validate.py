@@ -559,6 +559,34 @@ def find_root_ledger_candidates(dag: RepoDag) -> list[int]:
     return [n for n in G.nodes if G.in_degree(n) == 0 and dag.issues[n].is_open and n not in dag.foreign_parent]
 
 
+def reachable_issue_numbers(dag: RepoDag, root_number: int) -> set[int]:
+    """Collect one repository root's reachable issue numbers without recursion."""
+    reachable: set[int] = set()
+    pending = [root_number]
+    while pending:
+        number = pending.pop()
+        if number in reachable:
+            continue
+        reachable.add(number)
+        pending.extend(reversed(dag.children_of[number]))
+    return reachable
+
+
+def reachable_open_work_unit_count(dag: RepoDag) -> int | None:
+    """Count distinct open non-grouping issues reachable from a unique ledger."""
+    dag = issue_only_dag(dag)
+    roots = [
+        number for number in find_root_ledger_candidates(dag)
+        if is_root_ledger(dag.issues[number].title)
+    ]
+    if len(roots) != 1:
+        return None
+    return sum(
+        dag.issues[number].is_open and not is_grouping_issue(dag.issues[number].title)
+        for number in reachable_issue_numbers(dag, roots[0])
+    )
+
+
 ROOT_STATUS_CODES = ("E001", "E002", "E004")
 
 
@@ -587,7 +615,7 @@ def repo_health(
     return RepoHealth(
         slug=dag.slug,
         open_issues=sum(1 for issue in dag.issues.values() if issue.is_open),
-        reachable_open_work_units=report.metrics.open_work_units if root_status == "ok" and report.metrics.max_depth > 0 else None,
+        reachable_open_work_units=reachable_open_work_unit_count(dag),
         root_status=root_status,
         error_count=report.metrics.errors,
         warning_count=report.metrics.warnings,
