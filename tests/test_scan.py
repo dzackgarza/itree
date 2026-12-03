@@ -72,6 +72,24 @@ class TestRepoHealth:
             next_work_unit=PresentReportRef(ref=cli.parse_ref("o/clean#2")),
         )
 
+    def test_empty_ledger_has_zero_reachable_work_units(self) -> None:
+        dag = _dag("o/empty", {1: _issue(1, "Ledger: o/empty")}, {})
+        assert repo_health(dag).reachable_open_work_units == 0
+
+    def test_orphan_does_not_hide_the_unique_ledgers_work_units(self) -> None:
+        dag = _dag(
+            "o/orphan",
+            {
+                1: _issue(1, "Unattached work", body=ACCEPTANCE),
+                2: _issue(2, "Ledger: o/orphan"),
+                3: _issue(3, "Attached work", body=ACCEPTANCE),
+            },
+            {2: (3,)},
+        )
+        health = repo_health(dag)
+        assert health.root_status == "E002"
+        assert health.reachable_open_work_units == 1
+
     def test_no_open_root_candidate_reports_e001(self) -> None:
         dag = _dag(
             "o/noroot",
