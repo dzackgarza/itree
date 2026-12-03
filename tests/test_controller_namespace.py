@@ -23,7 +23,7 @@ def test_real_xdist_workers_share_the_explicit_controller_namespace(
             sys.executable,
             "-m",
             "pytest",
-            "tests/controller_probe/test_shared_execution.py",
+            "tests/controller_probe/shared_execution.py",
             "-n",
             "2",
             "--dist=loadgroup",
