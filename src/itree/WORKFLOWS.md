@@ -19,7 +19,8 @@ milestone ledger   A `Milestone: TITLE` grouping issue that is a DIRECT CHILD
 backlog ledger     A sibling DIRECT CHILD branch of the root ledger. Its
                    descendants are unscoped and have no native GitHub milestone.
 
-work unit          A coherent review/proof boundary that deserves one PR.
+work unit          A significant coherent implementation/proof boundary.
+                   A counted leaf is a candidate, not proof of a warranted PR.
                    ALWAYS A LEAF. Acceptance criteria, proof obligations,
                    implementation checklists, and status all live in its
                    body or comments -- never in child issues.
@@ -165,11 +166,14 @@ The root ledger issue holds an append-only maintenance ledger: add one `## itree
 
 ## Proportionality doctrine
 
-The tree records PR-sized decisions, not task lists.
+The tree records significant work-unit decisions, not task lists.
+Consult the canonical packaged doctrine with `itree help pr-scoping`.
 Keep it proportional:
 
-- One work unit = one PR = one review/proof boundary.
-  If a candidate is smaller than a PR, it is body content of an existing unit -- absorb it (Rail 3).
+- A coherent root-cause cluster is one review/proof boundary when it warrants a PR.
+  Small urgent repairs may go directly to main under owner authorization; organization, verification, reconciliation, and review residue do not automatically warrant separate PRs.
+  Absorb related symptoms and proof tasks into the owning unit (Rail 3).
+  The structural count is advisory, not a semantic classification or a pending-PR count.
 - If it is genuinely a separate, independently reviewable PR, it is a new work unit under a grouping issue (Rail 1), never a child of another work unit.
 - `itree doctor` emits advisory `Q…` structure questions (e.g. a tree that is large relative to the codebase, or a unit with no acceptance criteria).
   They are prompts to reconsider proportion; they never change exit status.

@@ -117,7 +117,7 @@ A work-unit issue carries its own plan; sub-tasks never become child issues:
 
 - **Root ledger**: the single parentless issue anchoring the repo's work tree (titled `Ledger: ...`). A grouping issue, not a work unit.
 - **Grouping issue**: a ledger, milestone, backlog, roadmap, or phase issue used to order work units.
-- **Work-unit issue**: a coherent review/proof boundary implemented through one PR. Always a leaf.
+- **Work-unit issue**: a significant coherent implementation/proof boundary. Always a leaf; structural membership alone does not establish that a PR is warranted.
 - **Sub-issue**: an issue attached under another — legal only under a grouping issue, only for a separate PR-sized work unit.
 - **Preorder traversal**: depth-first, left-to-right; `next` uses it to find the next open work unit.
 
