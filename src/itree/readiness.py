@@ -68,9 +68,6 @@ class DependencyError(BaseModel):
     witness: tuple[int, ...]
 
 
-# ---------------------------------------------------------------------------
-# Pure functions
-# ---------------------------------------------------------------------------
 
 
 def compute_readiness(dag: RepoDag, issue_number: int) -> ReadinessResult:
@@ -88,16 +85,12 @@ def compute_readiness(dag: RepoDag, issue_number: int) -> ReadinessResult:
     if issue is None:
         return ReadinessResult(state=ReadinessState.blocked, open_blockers=(), blocked_ancestors=())
 
-    # Direct blockers: absent blockers are unreadable and therefore unsatisfied.
     direct_blockers: tuple[int, ...] = dag.dependencies[issue_number] if issue_number in dag.dependencies else ()
     open_blockers = tuple(b for b in direct_blockers if b not in dag.issues or dag.issues[b].is_open)
-    # A foreign blocker's state arrives with the graph edge. An absent state is
-    # treated as open: an unreadable prerequisite is not a satisfied one.
     open_foreign_blockers = tuple(
         ref for ref in dag.foreign_blockers.get(issue_number, ()) if dag.foreign_blocker_states.get(ref, IssueState.open) == IssueState.open
     )
 
-    # Grouping ancestors with open blockers.
     blocked_ancestors: list[int] = []
     ancestor = dag.parent_of.get(issue_number)
     while ancestor is not None:
@@ -132,7 +125,6 @@ def detect_dependency_errors(dag: RepoDag) -> list[DependencyError]:
     """
     errors: list[DependencyError] = []
 
-    # Build a directed graph from dependencies: blocked -> blocker.
     dep_graph: nx.DiGraph[int] = nx.DiGraph()
     for issue_num, blockers in dag.dependencies.items():
         dep_graph.add_node(issue_num)
@@ -140,7 +132,6 @@ def detect_dependency_errors(dag: RepoDag) -> list[DependencyError]:
             if blocker in dag.issues:
                 dep_graph.add_edge(issue_num, blocker)
             else:
-                # Blocker absent from issues: deleted or inaccessible.
                 errors.append(
                     DependencyError(
                         kind=DependencyErrorKind.deleted_blocker,
@@ -186,6 +177,18 @@ def issue_label(dag: RepoDag, issue_node: TreeNode) -> str:
     return f"#{issue_node.issue.number}" if slug.casefold() == dag.slug.casefold() else f"{slug}#{issue_node.issue.number}"
 
 
+def ready_work_units(root: TreeNode, dag: RepoDag) -> Iterator[TreeNode]:
+    """Yield the ready open work-unit leaves in preorder."""
+    for node, foreign_parent in work_order(root, dag):
+        if not node.issue.is_open:
+            continue
+        if is_grouping_issue(node.issue.title):
+            continue
+        number = node.issue.number if foreign_parent is None else foreign_parent
+        if compute_readiness(dag, number).state == ReadinessState.ready:
+            yield node
+
+
 def first_ready_work_unit(root: TreeNode, dag: RepoDag) -> TreeNode | None:
     """Find the first ready open work-unit leaf in preorder.
 
@@ -202,13 +205,4 @@ def first_ready_work_unit(root: TreeNode, dag: RepoDag) -> TreeNode | None:
     Preorder is the stable tie-breaker; this function returns exactly one
     work unit or ``None``.
     """
-    for node, foreign_parent in work_order(root, dag):
-        if not node.issue.is_open:
-            continue
-        if is_grouping_issue(node.issue.title):
-            continue
-        number = node.issue.number if foreign_parent is None else foreign_parent
-        result = compute_readiness(dag, number)
-        if result.state == ReadinessState.ready:
-            return node
-    return None
+    return next(ready_work_units(root, dag), None)

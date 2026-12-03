@@ -67,6 +67,8 @@ itree next owner/repo
 # => #4 Export command proof
 ```
 
+`itree next` passes over a ready work unit that waits for review: an open, non-draft pull request to the default branch, which GitHub reports as mergeable, closes it. GitHub's closing link and a closing keyword in the PR body (`Closes #3`) both count. The keyword counts on its own because GitHub creates no closing link for a PR that `GITHUB_TOKEN` opens.
+
 ## Conceptual model
 
 GitHub has a native **sub-issue** feature: you attach an issue as a child of another.

@@ -106,6 +106,72 @@ query($owner: String!, $name: String!, $endCursor: String) {
 """
 
 
+OPEN_PULL_REQUESTS_QUERY = """
+query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name }
+    pullRequests(states: [OPEN], first: 100, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        isDraft
+        mergeable
+        baseRefName
+        body
+        closingIssuesReferences(first: 50) {
+          nodes { number repository { nameWithOwner } }
+        }
+      }
+    }
+  }
+}
+"""
+
+_CLOSING_KEYWORD = re.compile(
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+"
+    r"(?:(?P<slug>[\w.-]+/[\w.-]+)#|https://github\.com/(?P<url_slug>[\w.-]+/[\w.-]+)/issues/|#)"
+    r"(?P<number>\d+)\b",
+    re.IGNORECASE,
+)
+
+
+def closing_issue_numbers(body: str, repo_slug: str) -> frozenset[int]:
+    """Issue numbers of ``repo_slug`` that GitHub closing keywords in ``body`` name."""
+    numbers: set[int] = set()
+    for match in _CLOSING_KEYWORD.finditer(body):
+        slug = match.group("slug") or match.group("url_slug")
+        if slug is None or slug.lower() == repo_slug.lower():
+            numbers.add(int(match.group("number")))
+    return frozenset(numbers)
+
+
+def parse_pending_closing_prs(raw: str, owner: str, repo: str) -> dict[int, tuple[int, ...]]:
+    """Map each issue to the open, non-draft, mergeable default-branch PRs that close it."""
+    slug = f"{owner}/{repo}"
+    pending: dict[int, list[int]] = {}
+    for page in _graphql_pages(raw):
+        repository = _object(_graphql_data(page, slug)["repository"], f"repository {slug}")
+        if repository["defaultBranchRef"] is None:
+            continue
+        default_branch = _string(_object(repository["defaultBranchRef"], f"default branch of {slug}")["name"], f"default branch name of {slug}")
+        pulls = _object(repository["pullRequests"], f"pull requests of {slug}")
+        for value in _array(pulls["nodes"], f"pull request nodes of {slug}"):
+            pull = _object(value, f"pull request of {slug}")
+            if pull["isDraft"] is True or pull["mergeable"] != "MERGEABLE" or pull["baseRefName"] != default_branch:
+                continue
+            number = _integer(pull["number"], f"pull request number of {slug}")
+            linked = _object(pull["closingIssuesReferences"], f"closing references of {slug}#{number}")
+            targets = set(closing_issue_numbers(_string(pull["body"], f"body of {slug}#{number}"), slug))
+            for ref_value in _array(linked["nodes"], f"closing reference nodes of {slug}#{number}"):
+                ref = _object(ref_value, f"closing reference of {slug}#{number}")
+                ref_repo = _string(_object(ref["repository"], "closing reference repository")["nameWithOwner"], "closing reference nameWithOwner")
+                if ref_repo.lower() == slug.lower():
+                    targets.add(_integer(ref["number"], "closing reference number"))
+            for issue in targets:
+                pending.setdefault(issue, []).append(number)
+    return {issue: tuple(prs) for issue, prs in pending.items()}
+
+
 ISSUE_FAMILY_QUERY = """
 query WorkPackageIssueFamily($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -1269,6 +1335,23 @@ class GithubApi(BaseModel):
                     for blocker in blockers
                 ]
         return nodes
+
+    def pending_closing_prs(self) -> dict[int, tuple[int, ...]]:
+        """Open, non-draft, mergeable default-branch PRs that close each issue."""
+        cmd = [
+            "gh",
+            "api",
+            "graphql",
+            "--paginate",
+            "-f",
+            f"query={OPEN_PULL_REQUESTS_QUERY}",
+            "-F",
+            f"owner={self.owner}",
+            "-F",
+            f"name={self.repo}",
+        ]
+        proc = self._run_api_command(cmd, "graphql", timeout=120)
+        return parse_pending_closing_prs(proc.stdout, self.owner, self.repo)
 
     def get_parent(self, number: int) -> IssueRef | None:
         """Return the issue's current parent, in any repository of the owner, via GraphQL Issue.parent."""

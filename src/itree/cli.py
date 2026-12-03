@@ -64,7 +64,7 @@ from .models import (
 )
 from .render import prune_closed, render_scan, render_tree, shape_summary
 from .traversal import build_dag
-from .readiness import issue_label
+from .readiness import issue_label, ready_work_units
 from .validate import (
     DIAGNOSTIC_CATALOG,
     RoutedOwnerResolver,
@@ -1022,7 +1022,15 @@ def next(
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
 
-    node = first_open_work_unit(tree_node, dag)
+    pending = GithubApi.from_repo_ref(repo_ref).pending_closing_prs()
+    awaiting = []
+    node = None
+    for candidate in ready_work_units(tree_node, dag):
+        if candidate.issue.number in pending:
+            awaiting.append(candidate)
+            continue
+        node = candidate
+        break
 
     if as_json:
         print("{}" if node is None else json.dumps(node.issue.model_dump(), indent=2))
@@ -1042,8 +1050,12 @@ def next(
                 if readiness.state == ReadinessState.blocked:
                     blocked_work_units.append((candidate, readiness))
 
+            for candidate in awaiting:
+                prs = ", ".join(f"#{pr}" for pr in pending[candidate.issue.number])
+                print(f"#{candidate.issue.number} {candidate.issue.title} waits for review in {prs}")
+
             if not blocked_work_units:
-                print("No open work units found")
+                print("No open work units found" if not awaiting else "No other ready work units found")
                 return
 
             print("No ready work units found. Blocked open work units:")

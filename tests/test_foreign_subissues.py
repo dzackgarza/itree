@@ -153,6 +153,7 @@ def test_next_output_skips_a_unit_blocked_only_by_an_open_foreign_issue(monkeypa
     _, dag = _blocked_split_dag()
     monkeypatch.setattr(cli, "get_repo_root", lambda repo: (dag.repo_ref, 1))
     monkeypatch.setattr(cli, "build_dag", lambda repo_ref, api=None: dag)
+    monkeypatch.setattr(cli.GithubApi, "pending_closing_prs", lambda self: {})
 
     cli.next(LOCAL)
 
@@ -171,6 +172,7 @@ def test_next_output_names_the_open_foreign_blocker_when_nothing_is_ready(monkey
     dag = dag_from_graph_nodes(RepoRef(owner="testowner", repo="testrepo"), nodes, _no_rest)
     monkeypatch.setattr(cli, "get_repo_root", lambda repo: (dag.repo_ref, 1))
     monkeypatch.setattr(cli, "build_dag", lambda repo_ref, api=None: dag)
+    monkeypatch.setattr(cli.GithubApi, "pending_closing_prs", lambda self: {})
 
     cli.next(LOCAL)
 
