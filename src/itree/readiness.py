@@ -68,8 +68,6 @@ class DependencyError(BaseModel):
     witness: tuple[int, ...]
 
 
-
-
 def compute_readiness(dag: RepoDag, issue_number: int) -> ReadinessResult:
     """Compute the readiness of ``issue_number`` within ``dag``.
 

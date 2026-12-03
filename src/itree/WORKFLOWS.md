@@ -28,7 +28,8 @@ sub-issue          A GitHub issue attached as a child of another. Legal only
                    under a grouping issue, only for a separate PR-sized unit.
 
 preorder           Depth-first, left-to-right walk of the tree.
-next               First open work-unit issue in preorder. The one next task.
+next               First ready open work-unit issue in preorder that no
+                   pending closing PR covers. The one next task.
 ```
 
 ## Repo state machine
@@ -216,6 +217,13 @@ When the grouping deliberately hands its work to the other repository, record th
 An open foreign blocker gates local readiness; a closed foreign blocker does not.
 `itree next` skips a work unit blocked only by an open foreign issue, and `itree tree` names the blocker as `OWNER/REPO#N` in its `[blocked by ...]` annotation.
 Blocker state arrives with the graph query, and the >100-blocker REST fallback carries the same state field.
+
+## Work units waiting for review
+
+`itree next` passes over a ready work unit that a pending closing PR covers: an open, non-draft PR to the default branch, which GitHub reports as `MERGEABLE`, and which closes the unit by GitHub's closing link or by a closing keyword in its body (`Closes #N`).
+The body keyword counts on its own, because GitHub records no closing link for a PR that `GITHUB_TOKEN` opens.
+When the PR becomes a draft, conflicts, or closes without merge, `next` names the unit again.
+`itree tree` and `itree doctor` do not read PRs.
 
 ## Redo risk between small and large units
 

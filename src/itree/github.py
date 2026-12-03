@@ -151,12 +151,10 @@ def parse_pending_closing_prs(raw: str, owner: str, repo: str) -> dict[int, tupl
     pending: dict[int, list[int]] = {}
     for page in _graphql_pages(raw):
         repository = _object(_graphql_data(page, slug)["repository"], f"repository {slug}")
-        if repository["defaultBranchRef"] is None:
-            continue
-        default_branch = _string(_object(repository["defaultBranchRef"], f"default branch of {slug}")["name"], f"default branch name of {slug}")
         pulls = _object(repository["pullRequests"], f"pull requests of {slug}")
         for value in _array(pulls["nodes"], f"pull request nodes of {slug}"):
             pull = _object(value, f"pull request of {slug}")
+            default_branch = _string(_object(repository["defaultBranchRef"], f"default branch of {slug}")["name"], f"default branch name of {slug}")
             if pull["isDraft"] is True or pull["mergeable"] != "MERGEABLE" or pull["baseRefName"] != default_branch:
                 continue
             number = _integer(pull["number"], f"pull request number of {slug}")
