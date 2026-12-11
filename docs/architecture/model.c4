@@ -1,0 +1,756 @@
+// Generated documentation of the inspected source revision; edit this standard LikeC4 model as source.
+specification {
+  element repository
+  element application
+  element library
+  element subsystem
+  element datastore
+  element externalProcess
+  element externalService
+  element actor
+  tag owned
+  tag upstream
+  tag external
+  tag generated
+  tag build
+  tag test
+  tag legacy
+  relationship calls
+  relationship delegates
+  relationship reads
+  relationship writes
+  relationship spawns
+  relationship configures
+}
+
+model {
+  project = repository "itree" {
+    #owned
+    description "Python library and Cyclopts CLI for ordered GitHub issue graphs, dependency-aware work selection, structural mutations, issue-work-package assembly and Spec Kit harness installation/transport."
+    metadata {
+      sourceRevision "97b947ba25e895f2820328338c55240122f9ac25"
+      inspectedDate "2026-12-11"
+      sourcePaths ["pyproject.toml", "src/itree/cli.py"]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/pyproject.toml "Source: pyproject.toml"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py "Source: src/itree/cli.py"
+    commands = application "Command orchestration" {
+      #owned
+      description "Cyclopts registers structural, query, diagnostics, help and harness-work commands. Entry functions parse typed repository/issue references, call graph/API services, render outcomes and choose exit statuses."
+      technology "Python / Cyclopts"
+      metadata {
+        entrypoints ["itree = itree.cli:app", "python -m itree"]
+        sourcePaths ["src/itree/cli.py", "src/itree/__main__.py", "src/itree/__init__.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py "Source: src/itree/cli.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/__main__.py "Source: src/itree/__main__.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/__init__.py "Source: src/itree/__init__.py"
+      query = subsystem "Queries, next-work selection and cross-repository scan" {
+        #owned
+        description "tree/children/path render ordered issue relationships. next walks ready work units and skips candidates with an open non-draft mergeable default-branch closing PR. scan collects repository health concurrently; triage presents orphan routing choices without automatically performing those choices."
+        technology "CLI orchestration / ThreadPoolExecutor"
+        metadata {
+          sourcePaths ["src/itree/cli.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L930-L1156 "Source: src/itree/cli.py#L930-L1156"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1197-L1301 "Source: src/itree/cli.py#L1197-L1301"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1465-L1553 "Source: src/itree/cli.py#L1465-L1553"
+      }
+      mutations = subsystem "Structural issue commands" {
+        #owned
+        description "init/new create and place issues; attach settles a possibly asynchronous parent change; detach/move alter parent and sibling ordering; absorb preserves source body with provenance before cross-linking, detaching and closing as duplicate; close accepts typed close reasons."
+        technology "GitHub mutation orchestration"
+        metadata {
+          sourcePaths ["src/itree/cli.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L318-L584 "Source: src/itree/cli.py#L318-L584"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L668-L907 "Source: src/itree/cli.py#L668-L907"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1157-L1183 "Source: src/itree/cli.py#L1157-L1183"
+      }
+    }
+    github = subsystem "GitHub transport and protocol boundary" {
+      #owned
+      description "Runs authenticated gh API subprocesses with bounded timeouts, request bodies over stdin, typed payload validation, paginated REST/GraphQL parsing, git-reference resolution, content reads and issue/milestone writes. Authentication and remote authorization are delegated to gh/GitHub."
+      technology "gh CLI / REST / GraphQL"
+      metadata {
+        sourcePaths ["src/itree/github.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py "Source: src/itree/github.py"
+      reads = subsystem "Graph, issue family and content reads" {
+        #owned
+        description "Fetches all open/closed issue nodes, parents, ordered children and blockers; falls back to REST for truncated child/blocker pages. Reads issue families/comments, repository documents at one resolved commit, exact branch/tag/blob sources and recursively completes truncated repository file trees."
+        technology "Paginated REST/GraphQL / Git object identities"
+        metadata {
+          sourcePaths ["src/itree/github.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py#L847-L1336 "Source: src/itree/github.py#L847-L1336"
+      }
+      writes = subsystem "Remote mutation outcomes and parent settlement" {
+        #owned
+        description "Implements issue/subissue/comment/close operations and planned milestone effects. Planned mutations classify confirmed HTTP rejection separately from indeterminate timeout/interruption/unusable responses. settle_parent re-reads parent state and retries replacement until stability criteria are met."
+        technology "gh API / HTTP status evidence"
+        metadata {
+          sourcePaths ["src/itree/github.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py#L572-L846 "Source: src/itree/github.py#L572-L846"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py#L1383-L1567 "Source: src/itree/github.py#L1383-L1567"
+      }
+      pending = subsystem "Pending closing-PR detection" {
+        #owned
+        description "Combines native closing references with parsed closing keywords, accepting only open non-draft mergeable PRs targeting the repository default branch. Used by next to avoid handing out a unit already awaiting review."
+        technology "GraphQL and closing-keyword parser"
+        metadata {
+          sourcePaths ["src/itree/github.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py#L104-L174 "Source: src/itree/github.py#L104-L174"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py#L1337-L1353 "Source: src/itree/github.py#L1337-L1353"
+      }
+    }
+    graph = subsystem "Ordered graph construction and domain types" {
+      #owned
+      description "RepoRef, IssueRef, GithubIssue, RepoDag and TreeNode validate identities and adjacency, derive parent/root views and materialize ordered trees. traversal converts GraphQL nodes and explicitly preserves foreign children, parents and blocker states."
+      technology "Pydantic / Python graph transforms"
+      metadata {
+        sourcePaths ["src/itree/models.py", "src/itree/traversal.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L26-L145 "Source: src/itree/models.py#L26-L145"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L482-L805 "Source: src/itree/models.py#L482-L805"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/traversal.py "Source: src/itree/traversal.py"
+    }
+    readiness = subsystem "Dependency readiness and deterministic traversal" {
+      #owned
+      description "Computes direct local/foreign blockers and blocked grouping ancestors, detects dependency cycles/deleted blockers using NetworkX, interleaves foreign work units at their sibling positions and yields ready leaves in stable preorder."
+      technology "Python / NetworkX"
+      metadata {
+        sourcePaths ["src/itree/readiness.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/readiness.py "Source: src/itree/readiness.py"
+    }
+    doctor = subsystem "Structural diagnostics and repository health" {
+      #owned
+      description "Builds a separate hierarchy graph, checks root-ledger uniqueness, reachability, parent/cycle invariants, closed parents with open descendants, milestone/backlog consistency and work-unit structure, then produces typed findings and health metrics. Routed-owner resolution is an explicit read callback."
+      technology "NetworkX / typed diagnostic catalog"
+      metadata {
+        sourcePaths ["src/itree/validate.py", "src/itree/models.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/validate.py "Source: src/itree/validate.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L806-L935 "Source: src/itree/models.py#L806-L935"
+    }
+    contracts = subsystem "Completion contract parsing" {
+      #owned
+      description "Parses explicit itree-contract TOML fences from Markdown into typed obligation kinds, origins/owners, discharge evidence, decomposition, revalidation and independence declarations. Malformed declarations remain typed parse errors."
+      technology "Markdown / TOML / Pydantic"
+      metadata {
+        sourcePaths ["src/itree/contracts.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/contracts.py "Source: src/itree/contracts.py"
+    }
+    contract_checks = subsystem "Completion routing and declaration checks" {
+      #owned
+      description "Consumes parsed contracts across the graph to identify invalid discharges, unresolved implementation routes, required groupings lacking executable descendants, role/decomposition contradictions, duplicated derived-state labels and open revalidation triggers. This is executable diagnostic code, not a stored audit report."
+      technology "Python graph/contract analysis"
+      metadata {
+        sourcePaths ["src/itree/audit.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/audit.py "Source: src/itree/audit.py"
+    }
+    redo_risk = subsystem "Shared-file work-order analysis" {
+      #owned
+      description "Resolves paths named in issue bodies against actual tracked-tree suffixes, examines large-unit labels, dependency reachability, readiness and recorded independence, and emits witnesses for overlapping work that can be selected before a larger rewrite."
+      technology "Path parsing / NetworkX"
+      metadata {
+        sourcePaths ["src/itree/redo_risk.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/redo_risk.py "Source: src/itree/redo_risk.py"
+    }
+    metrics = subsystem "Configuration and proportionality metrics" {
+      #owned
+      description "Loads optional ~/.config/itree/config.toml, validates global/per-repository thresholds, checks local origin before invoking scc for code size, and emits structure questions and PR-scoping reminders. Advisory questions are distinct from structural errors."
+      technology "TOML / Pydantic / git / scc"
+      metadata {
+        sourcePaths ["src/itree/metrics.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/metrics.py "Source: src/itree/metrics.py"
+    }
+    milestones = subsystem "Milestone planning and ordered effects" {
+      #owned
+      description "Preflight validates the full snapshot, root placement, duplicate/colliding ledgers, milestone adoption and selected work-unit prior placement. Execution creates/adopts the native milestone, creates/attaches its ledger, moves units and assigns milestones in a typed effect sequence, stopping with confirmed/failed/unattempted progress at the first remote failure."
+      technology "Typed preflight and mutation state machine"
+      metadata {
+        sourcePaths ["src/itree/milestone.py", "src/itree/models.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/milestone.py "Source: src/itree/milestone.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L146-L481 "Source: src/itree/models.py#L146-L481"
+    }
+    packages = subsystem "Issue work-package assembly" {
+      #owned
+      description "Loads one selected issue and comments, follows native ancestors with cycle checks, reads governing documents at a resolved revision and resolves selected citations concurrently. It renders complete packages or typed readable partial/content failures without turning unresolved sources into fabricated content."
+      technology "Markdown / typed content assembly"
+      metadata {
+        sourcePaths ["src/itree/work.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py "Source: src/itree/work.py"
+      layout = subsystem "Managed section and citation parser" {
+        #owned
+        description "Validates managed Markdown section markers outside fenced code, inventories contract fences, canonicalizes HTTP(S) references and deduplicates citation aliases. Bare #N references are retained as unresolved rather than guessed into URLs."
+        technology "markdown-it / URL parsing"
+        metadata {
+          sourcePaths ["src/itree/work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L35-L582 "Source: src/itree/work.py#L35-L582"
+      }
+      sources = subsystem "Pinned GitHub and external text resolution" {
+        #owned
+        description "Resolves issue/comment and blob URLs with cross-repository identities and git refs; distinguishes missing, inaccessible, binary, encoding and unsupported sources. External HTTP(S) retrieval accepts UTF-8 Markdown, text or HTML and records the final URL."
+        technology "gh content API / urllib HTTP"
+        metadata {
+          sourcePaths ["src/itree/work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L582-L827 "Source: src/itree/work.py#L582-L827"
+      }
+      assembly = subsystem "Governing context and readable rendering" {
+        #owned
+        description "Constructs selected/ancestor records, resolves README/AGENTS/constitution-style governing documents by role at one commit, caches already-loaded issue content and maps citations through a 16-worker pool. Rendering includes exact source content and explicit missing-source dispositions."
+        technology "ThreadPoolExecutor / Markdown rendering"
+        metadata {
+          sourcePaths ["src/itree/work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L827-L1190 "Source: src/itree/work.py#L827-L1190"
+      }
+    }
+    task_wire = library "Typed task-document parser" {
+      #owned
+      description "Parses the v1 task wrapper and eight-line task records with visible/JSON ID agreement, exact declared order, local or qualified prerequisites, requirement/goal links and pending/resolved evidence. Duplicate IDs and malformed fields return TaskWireFailure. No current CLI import calls this parser; it is an implemented library surface exercised by tests."
+      technology "Markdown wire grammar / JSON / Pydantic"
+      metadata {
+        sourcePaths ["src/itree/tasks.py", "src/itree/models.py", "tests/test_tasks.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/tasks.py "Source: src/itree/tasks.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L1070-L1198 "Source: src/itree/models.py#L1070-L1198"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_tasks.py "Source: tests/test_tasks.py"
+    }
+    rendering = subsystem "Tree and scan presentation" {
+      #owned
+      description "Renders hierarchy/scan output, prunes closed nodes and summarizes graph shape; packaged help Markdown is loaded by CLI help commands through importlib.resources."
+      technology "Terminal / packaged Markdown"
+      metadata {
+        sourcePaths ["src/itree/render.py", "src/itree/cli.py", "src/itree/ISSUE_ITREE_MAINTENANCE.md", "src/itree/PR_SCOPING.md", "src/itree/WORKFLOWS.md"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/render.py "Source: src/itree/render.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L260-L317 "Source: src/itree/cli.py#L260-L317"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/ISSUE_ITREE_MAINTENANCE.md "Source: src/itree/ISSUE_ITREE_MAINTENANCE.md"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/PR_SCOPING.md "Source: src/itree/PR_SCOPING.md"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/WORKFLOWS.md "Source: src/itree/WORKFLOWS.md"
+    }
+    harness = subsystem "Harness installation and integrity evidence" {
+      #owned
+      description "Owns the installation adapter for a pinned upstream Specify distribution and the typed evidence format used to attest installed artifacts, emitted packages and provider-input comparisons."
+      technology "Python / installed distribution metadata"
+      metadata {
+        sourcePaths ["src/itree/harness.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py "Source: src/itree/harness.py"
+      installer = subsystem "Collision-aware multi-harness installation" {
+        #owned
+        description "Checks managed-path ownership and prior hashes, verifies the Specify direct_url commit and console launcher, stages integrations, merges registry/state, registers the itree extension, renders Claude/Codex/OpenCode command surfaces and restores the prior default. Records effect outcomes and owned artifact hashes; cleanup delegates to trash."
+        technology "Specify CLI adapter / filesystem / JSON / YAML"
+        metadata {
+          state ".specify/itree-harness-state.json and integration manifests"
+          sourcePaths ["src/itree/harness.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L507-L1073 "Source: src/itree/harness.py#L507-L1073"
+      }
+      evidence = subsystem "Sealed evidence and provider-input verification" {
+        #owned
+        description "Canonicalizes and SHA-256 seals manifests, verifies path/byte/hash inventories in directories or exact Git commits, reconstructs chunk ranges, and distinguishes emitted bytes from verified model-context evidence. A provider-input port is an interface; verification requires matching captured JSON text leaves."
+        technology "SHA-256 / Git objects / Pydantic"
+        metadata {
+          sourcePaths ["src/itree/harness.py", "src/itree/harness_work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L166-L506 "Source: src/itree/harness.py#L166-L506"
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L963-L1017 "Source: src/itree/harness_work.py#L963-L1017"
+      }
+    }
+    transport = subsystem "Exact package transport and lifecycle" {
+      #owned
+      description "Resolves the installed itree launcher, supervises package generation, stores immutable hashed chunks and advances an invocation cursor. prepare/next/finish return typed JSON outcomes; finish requires a full package and every verified chunk before cleanup."
+      technology "Python / filesystem / subprocess"
+      metadata {
+        sourcePaths ["src/itree/harness_work.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py "Source: src/itree/harness_work.py"
+      supervisor = subsystem "Subprocess deadlines and cleanup" {
+        #owned
+        description "Starts the installed work command in its own process session, captures stdout/stderr and wall/CPU measurements, and kills the process group on deadline or interruption. Typed outcomes distinguish spawn failure, exit, timeout, interruption and cleanup survivors."
+        technology "POSIX process groups / subprocess"
+        metadata {
+          sourcePaths ["src/itree/harness_work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L373-L524 "Source: src/itree/harness_work.py#L373-L524"
+      }
+      chunks = datastore "Invocation store and ordered chunk protocol" {
+        #owned
+        description "Splits UTF-8 output without losing bytes, hashes chunks and source, atomically writes manifest/cursor state, validates invocation IDs/digests on next, and prevents premature/replayed/partial completion. finish returns an emission receipt and trashes the invocation directory."
+        technology "JSON / UTF-8 chunks / SHA-256 / atomic rename"
+        metadata {
+          state "ITREE_HARNESS_WORK_ROOT or temporary itree-harness-work directory"
+          sourcePaths ["src/itree/harness_work.py"]
+        }
+        link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L525-L949 "Source: src/itree/harness_work.py#L525-L949"
+      }
+    }
+    resources = subsystem "Packaged Spec Kit extension adapters" {
+      #owned
+      description "Extension manifest supplies work/initialize commands and a session_start event. Python loaders resolve the installed itree console script from distribution metadata and exec harness-work. refresh_events.py delegates event regeneration to specify_cli."
+      technology "YAML / Python exec / agent instructions"
+      metadata {
+        sourcePaths ["src/itree/resources/speckit_itree/extension.yml", "src/itree/resources/speckit_itree/scripts/python/work_loader.py", "src/itree/resources/speckit_itree/scripts/python/initialize.py", "src/itree/resources/refresh_events.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/speckit_itree/extension.yml "Source: src/itree/resources/speckit_itree/extension.yml"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/speckit_itree/scripts/python/work_loader.py "Source: src/itree/resources/speckit_itree/scripts/python/work_loader.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/speckit_itree/scripts/python/initialize.py "Source: src/itree/resources/speckit_itree/scripts/python/initialize.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/refresh_events.py "Source: src/itree/resources/refresh_events.py"
+    }
+    tests = subsystem "Graph, mutation, package and harness acceptance" {
+      #owned
+      #test
+      description "Tests cover graph transforms/readiness, transport pagination, foreign relationships, mutation outcome classification, milestones, contract/task parsing, citation/work packages, exact chunk pacing, controller namespaces and harness integrity. Captured fixtures are test input; historical evidence/harness run artifacts are separate generated records."
+      technology "pytest / fixtures / subprocess integration"
+      metadata {
+        sourcePaths ["tests/test_readiness.py", "tests/test_milestone_gh_outcome.py", "tests/test_work.py", "tests/test_harness_acceptance.py", "tests/test_controller_namespace.py"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_readiness.py "Source: tests/test_readiness.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_milestone_gh_outcome.py "Source: tests/test_milestone_gh_outcome.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_work.py "Source: tests/test_work.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_harness_acceptance.py "Source: tests/test_harness_acceptance.py"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/tests/test_controller_namespace.py "Source: tests/test_controller_namespace.py"
+    }
+    build = subsystem "Packaging and CI/release adapters" {
+      #owned
+      #build
+      description "Hatchling exposes itree and pins specify-cli to a Git revision through uv. Local Just recipes delegate QC; development and scheduled ambient workflows call ai-review-ci. Release validates main/tag identity, builds distributions, creates an annotated tag and publishes a GitHub release."
+      technology "Hatchling / uv / Just / GitHub Actions"
+      metadata {
+        sourcePaths ["pyproject.toml", "justfile", ".github/workflows/development.yml", ".github/workflows/ambient.yml", ".github/workflows/release.yml"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/pyproject.toml "Source: pyproject.toml"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/justfile "Source: justfile"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.github/workflows/development.yml "Source: .github/workflows/development.yml"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.github/workflows/ambient.yml "Source: .github/workflows/ambient.yml"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.github/workflows/release.yml "Source: .github/workflows/release.yml"
+    }
+    workflow = subsystem "Installed Spec Kit development workflow" {
+      #upstream
+      #build
+      description "Installed command prompts, shell/Python prerequisite and feature setup scripts, templates, integration state, and workflow gates support repository development. These are inherited developer tools; they are not application execution modules."
+      technology "Bash, Python, YAML and agent instructions"
+      metadata {
+        sourcePaths [".specify/scripts/bash/common.sh", ".specify/workflows/speckit/workflow.yml", ".specify/integration.json"]
+      }
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.specify/scripts/bash/common.sh "Source: .specify/scripts/bash/common.sh"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.specify/workflows/speckit/workflow.yml "Source: .specify/workflows/speckit/workflow.yml"
+      link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.specify/integration.json "Source: .specify/integration.json"
+    }
+  }
+  github = externalService "GitHub and gh authentication" {
+    #external
+    description "GitHub stores authoritative issue relationships, comments, milestones, pull requests and Git content; gh supplies the existing authenticated API session."
+    technology "gh / GitHub REST and GraphQL"
+  }
+  web = externalService "Cited external text services" {
+    #external
+    description "External HTTP(S) pages provide selected work-package citation content; service ownership and returned content are external."
+    technology "HTTP(S)"
+  }
+  specify = externalProcess "Pinned upstream Specify CLI" {
+    #external
+    description "The dependency at a4d571229e164e440f8950cac034607bae7b7518 owns integration installation, command rendering, extension registration and event generation. itree owns the adapter and extension content, not upstream rendering internals."
+    technology "specify-cli"
+  }
+  harnesses = externalProcess "Claude, Codex and OpenCode runtimes" {
+    #external
+    description "External agent runtimes consume generated commands and emit native session/provider-input records. The repository exposes transport and verification interfaces rather than implementing these model runtimes."
+    technology "Agent runtimes"
+  }
+  utilities = externalProcess "Host command utilities" {
+    #external
+    description "git reads committed evidence, scc measures matching checkouts and trash removes staged/finished invocation directories."
+    technology "git / scc / trash"
+  }
+  qc = externalService "Shared ai-review-ci tooling" {
+    #external
+    description "External reusable workflows and local CLI/Just tooling own delegated quality checks."
+    technology "GitHub Actions / CLI"
+  }
+
+  project.commands.query .calls project.graph "Builds and materializes query graphs" {
+    technology "In-process call"
+    metadata {
+      evidence ["tree/children/path/next/scan call build_dag and RepoDag.materialize_root."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py "Evidence: src/itree/cli.py"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/traversal.py "Evidence: src/itree/traversal.py"
+  }
+
+  project.graph .calls project.github.reads "Reads all graph nodes and foreign children" {
+    technology "In-process call"
+    metadata {
+      evidence ["build_dag calls fetch_repo_graph, supplies list_subissues fallback and reads each foreign issue in its repository."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/traversal.py "Evidence: src/itree/traversal.py"
+  }
+
+  project.commands.query .calls project.readiness "Selects ready work in preorder" {
+    technology "In-process call"
+    metadata {
+      evidence ["next iterates ready_work_units and reports blocker details if none remain."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1037-L1121 "Evidence: src/itree/cli.py#L1037-L1121"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/readiness.py "Evidence: src/itree/readiness.py"
+  }
+
+  project.commands.query .calls project.github.pending "Skips work awaiting a closing PR" {
+    technology "In-process call"
+    metadata {
+      evidence ["next caches pending_closing_prs by repository and skips matching candidates."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1054-L1075 "Evidence: src/itree/cli.py#L1054-L1075"
+  }
+
+  project.commands.query .calls project.rendering "Renders tree and scan results" {
+    technology "In-process call"
+    metadata {
+      evidence ["CLI imports render_tree/render_scan/prune_closed/shape_summary and invokes them on graph results."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py "Evidence: src/itree/cli.py"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/render.py "Evidence: src/itree/render.py"
+  }
+
+  project.commands.mutations .calls project.github.writes "Performs explicit structural effects" {
+    technology "In-process call"
+    metadata {
+      evidence ["Structural commands invoke create/update/parent/reprioritize/comment/close operations; attach calls settle_parent."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L318-L907 "Evidence: src/itree/cli.py#L318-L907"
+  }
+
+  project.commands .calls project.milestones "Preflights and executes milestone requests" {
+    technology "In-process call"
+    metadata {
+      evidence ["milestone command reads graph/milestones, invokes preflight_milestone and executes only a validated plan."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L585-L667 "Evidence: src/itree/cli.py#L585-L667"
+  }
+
+  project.milestones .calls project.github.writes "Executes typed remote effects in order" {
+    technology "In-process call"
+    metadata {
+      evidence ["execute_milestone invokes create_planned_milestone, create_planned_issue, attach/replace and assign methods."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/milestone.py#L243-L311 "Evidence: src/itree/milestone.py#L243-L311"
+  }
+
+  project.github.reads .delegates github "Reads authenticated REST/GraphQL and Git content" {
+    technology "gh subprocess / HTTPS"
+    metadata {
+      evidence ["_exec/_run_api_command run gh api; graph reads use gh api graphql --paginate."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py "Evidence: src/itree/github.py"
+  }
+
+  project.github.writes .delegates github "Mutates explicit GitHub resources" {
+    technology "gh subprocess / HTTPS"
+    metadata {
+      evidence ["_run_mutation_command and structural methods run gh API writes and inspect returned status."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py "Evidence: src/itree/github.py"
+  }
+
+  project.github.pending .delegates github "Reads pending closing references" {
+    technology "GraphQL"
+    metadata {
+      evidence ["pending_closing_prs executes OPEN_PULL_REQUESTS_QUERY and parses its pages."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/github.py "Evidence: src/itree/github.py"
+  }
+
+  project.commands .calls project.doctor "Produces health and diagnostics" {
+    technology "In-process call"
+    metadata {
+      evidence ["doctor/scan call generate_doctor_report and repo_health."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L1407-L1553 "Evidence: src/itree/cli.py#L1407-L1553"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/validate.py "Evidence: src/itree/validate.py"
+  }
+
+  project.doctor .calls project.readiness "Checks dependency graph and next selection" {
+    technology "In-process call"
+    metadata {
+      evidence ["generate_doctor_report imports detect_dependency_errors and compute_readiness."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/validate.py#L626-L1165 "Evidence: src/itree/validate.py#L626-L1165"
+  }
+
+  project.doctor .calls project.contract_checks "Evaluates explicit obligation declarations" {
+    technology "In-process call"
+    metadata {
+      evidence ["generate_doctor_report extends findings with audit_completion_contracts."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/validate.py#L682-L695 "Evidence: src/itree/validate.py#L682-L695"
+  }
+
+  project.contract_checks .calls project.contracts "Parses declarations before semantic checks" {
+    technology "In-process call"
+    metadata {
+      evidence ["audit_completion_contracts parses each non-PR issue body with parse_issue_contracts."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/audit.py#L20-L60 "Evidence: src/itree/audit.py#L20-L60"
+  }
+
+  project.doctor .calls project.redo_risk "Checks overlap when a repository tree is supplied" {
+    technology "In-process call"
+    metadata {
+      evidence ["generate_doctor_report calls redo_risk_questions only when repo_files is present."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/validate.py#L1065-L1069 "Evidence: src/itree/validate.py#L1065-L1069"
+  }
+
+  project.redo_risk .calls project.contracts "Reads declared independence" {
+    technology "In-process call"
+    metadata {
+      evidence ["recorded_independence parses redo_risk declarations and maps recorded files."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/redo_risk.py "Evidence: src/itree/redo_risk.py"
+  }
+
+  project.redo_risk .calls project.readiness "Evaluates selectable overlap" {
+    technology "In-process call"
+    metadata {
+      evidence ["redo_risk_questions calls compute_readiness and checks blocker reachability."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/redo_risk.py "Evidence: src/itree/redo_risk.py"
+  }
+
+  project.commands .calls project.metrics "Adds configured structure questions and reminders" {
+    technology "In-process call"
+    metadata {
+      evidence ["doctor loads metrics configuration/code size; write/query commands issue scoping reminders."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py "Evidence: src/itree/cli.py"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/metrics.py "Evidence: src/itree/metrics.py"
+  }
+
+  project.metrics .spawns utilities "Measures only matching local checkouts" {
+    technology "CLI subprocess"
+    metadata {
+      evidence ["measure_code_size reads remote.origin.url with git then invokes scc if available."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/metrics.py#L108-L131 "Evidence: src/itree/metrics.py#L108-L131"
+  }
+
+  project.commands .calls project.packages.assembly "Loads a selected work package" {
+    technology "In-process call"
+    metadata {
+      evidence ["work command calls load_work_package and chooses full/readable-failure rendering."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L908-L929 "Evidence: src/itree/cli.py#L908-L929"
+  }
+
+  project.packages.assembly .calls project.packages.layout "Validates selected content and extracts citations" {
+    technology "In-process call"
+    metadata {
+      evidence ["load_work_package calls parse_issue_layout and extract_citations."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L1051-L1190 "Evidence: src/itree/work.py#L1051-L1190"
+  }
+
+  project.packages.assembly .calls project.github.reads "Loads issue family, ancestors and governing documents" {
+    technology "In-process call"
+    metadata {
+      evidence ["load_work_package/get_repository_documents resolve family and governing context; ancestors use their qualified repository."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L1010-L1190 "Evidence: src/itree/work.py#L1010-L1190"
+  }
+
+  project.packages.assembly .calls project.packages.sources "Resolves referenced sources concurrently" {
+    technology "In-process call"
+    metadata {
+      evidence ["ThreadPoolExecutor(max_workers=16) maps resolve_citation with a shared loaded-content cache and lock."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L1051-L1190 "Evidence: src/itree/work.py#L1051-L1190"
+  }
+
+  project.packages.sources .calls project.github.reads "Resolves qualified issues and immutable blobs" {
+    technology "In-process call"
+    metadata {
+      evidence ["_resolve_github_issue/_resolve_github_blob call typed API/ref/content methods."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L603-L711 "Evidence: src/itree/work.py#L603-L711"
+  }
+
+  project.packages.sources .delegates web "Fetches supported UTF-8 text citations" {
+    technology "HTTP(S)"
+    metadata {
+      evidence ["_resolve_external uses urllib.request.urlopen with timeout, media-type and encoding checks."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/work.py#L724-L762 "Evidence: src/itree/work.py#L724-L762"
+  }
+
+  project.task_wire .calls project.graph "Uses shared typed task and identity records" {
+    technology "In-process call"
+    metadata {
+      evidence ["tasks.py imports TaskDocument, TaskRecord, evidence and prerequisite types from models.py."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/tasks.py "Evidence: src/itree/tasks.py"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/models.py#L1070-L1198 "Evidence: src/itree/models.py#L1070-L1198"
+  }
+
+  project.commands .calls project.harness.installer "Installs the requested harness surfaces" {
+    technology "In-process call"
+    metadata {
+      evidence ["harness command calls install_harness and emits its typed outcome."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L159-L165 "Evidence: src/itree/cli.py#L159-L165"
+  }
+
+  project.harness.installer .spawns specify "Delegates integration and extension rendering" {
+    technology "Pinned console-script subprocess"
+    metadata {
+      evidence ["_specify_launcher verifies direct_url commit; _operation executes integration install/use and extension add --dev."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L610-L648 "Evidence: src/itree/harness.py#L610-L648"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L866-L947 "Evidence: src/itree/harness.py#L866-L947"
+  }
+
+  project.harness.installer .calls project.resources "Registers the packaged extension" {
+    technology "In-process call"
+    metadata {
+      evidence ["_source_extension locates resources/speckit_itree; refresh-events runs the packaged adapter."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L775-L809 "Evidence: src/itree/harness.py#L775-L809"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L866-L947 "Evidence: src/itree/harness.py#L866-L947"
+  }
+
+  project.resources .delegates specify "Refreshes extension events" {
+    technology "Python dependency call"
+    metadata {
+      evidence ["refresh_events.py imports specify_cli.extensions._commands._refresh_events_and_warn."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/refresh_events.py "Evidence: src/itree/resources/refresh_events.py"
+  }
+
+  project.resources .spawns project.transport.chunks "Executes installed harness-work commands" {
+    technology "Console-script exec"
+    metadata {
+      evidence ["work_loader.py and initialize.py locate itree via installed metadata/RECORD and os.execv its harness-work command."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/speckit_itree/scripts/python/work_loader.py "Evidence: src/itree/resources/speckit_itree/scripts/python/work_loader.py"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/resources/speckit_itree/scripts/python/initialize.py "Evidence: src/itree/resources/speckit_itree/scripts/python/initialize.py"
+  }
+
+  project.commands .calls project.transport.chunks "Exposes prepare/next/finish/initialize" {
+    technology "In-process call"
+    metadata {
+      evidence ["harness-work subcommands call prepare_command/next_command/finish_command/initialize_command."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/cli.py#L113-L156 "Evidence: src/itree/cli.py#L113-L156"
+  }
+
+  project.transport.chunks .calls project.transport.supervisor "Captures one work-package invocation" {
+    technology "In-process call"
+    metadata {
+      evidence ["prepare_invocation calls supervise((installed_launcher, work, issue), deadline_ms)."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L651-L734 "Evidence: src/itree/harness_work.py#L651-L734"
+  }
+
+  project.transport.supervisor .spawns project.commands "Runs the installed work command" {
+    technology "Local CLI process"
+    metadata {
+      evidence ["supervise receives an exact launcher and uses Popen start_new_session with captured output."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L463-L524 "Evidence: src/itree/harness_work.py#L463-L524"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L651-L674 "Evidence: src/itree/harness_work.py#L651-L674"
+  }
+
+  project.transport.chunks .spawns utilities "Removes verified completed invocation state" {
+    technology "trash subprocess"
+    metadata {
+      evidence ["finish_command calls _trash after all chunk/source checks."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L834-L926 "Evidence: src/itree/harness_work.py#L834-L926"
+  }
+
+  project.harness.evidence .calls project.transport.chunks "Verifies exact chunk content and receipts" {
+    technology "In-process call"
+    metadata {
+      evidence ["_verify_invocation_contents reconstructs package bytes and invokes compare_source_chunks for model-context evidence."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L320-L391 "Evidence: src/itree/harness.py#L320-L391"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness_work.py#L973-L1017 "Evidence: src/itree/harness_work.py#L973-L1017"
+  }
+
+  project.harness.evidence .spawns utilities "Verifies evidence at a named Git commit" {
+    technology "Git object reads"
+    metadata {
+      evidence ["verify_manifest_commit invokes git show and git ls-tree, validates hashes/inventory, then reconstructs invocation content."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L437-L506 "Evidence: src/itree/harness.py#L437-L506"
+  }
+
+  project.harness.installer .configures harnesses "Installs command and event integration artifacts" {
+    technology "Agent-specific files"
+    metadata {
+      evidence ["OWNED_COMMANDS enumerates Claude skills/settings, Codex skills/config and OpenCode commands/plugin/config."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/src/itree/harness.py#L507-L545 "Evidence: src/itree/harness.py#L507-L545"
+  }
+
+  project.build .delegates qc "Delegates local and hosted quality tiers" {
+    technology "CLI / reusable workflow"
+    metadata {
+      evidence ["Just uses ai-review-ci/ai-test-focus; development and ambient reusable workflows call _qc.yml."]
+    }
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/justfile "Evidence: justfile"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.github/workflows/development.yml "Evidence: .github/workflows/development.yml"
+    link https://github.com/dzackgarza/itree/blob/97b947ba25e895f2820328338c55240122f9ac25/.github/workflows/ambient.yml "Evidence: .github/workflows/ambient.yml"
+  }
+}
+
+views {
+  view index {
+    title "Repository and external boundaries"
+    include project, github, web, specify, harnesses, utilities, qc
+    autoLayout TopBottom
+  }
+  view subsystems {
+    title "Implemented subsystem responsibilities"
+    include project.commands, project.github, project.graph, project.readiness, project.doctor, project.contracts, project.contract_checks, project.redo_risk, project.metrics, project.milestones, project.packages, project.task_wire, project.rendering, project.harness, project.transport, project.resources, project.tests, project.build, project.workflow
+    autoLayout TopBottom
+  }
+  view graph_selection {
+    title "Graph acquisition, readiness and selection"
+    include project.commands.query, project.graph, project.github.reads, project.github.pending, project.readiness, project.rendering, github
+    autoLayout TopBottom
+  }
+  view diagnostics {
+    title "Structural and contract diagnostics"
+    include project.commands, project.doctor, project.contracts, project.contract_checks, project.redo_risk, project.metrics, project.readiness
+    autoLayout TopBottom
+  }
+  view package_delivery {
+    title "Work-package assembly and exact transport"
+    include project.packages.layout, project.packages.sources, project.packages.assembly, project.github.reads, project.transport.supervisor, project.transport.chunks, project.harness.evidence, web
+    autoLayout TopBottom
+  }
+  view harness_install {
+    title "Harness installation and delegation"
+    include project.harness.installer, project.resources, specify, harnesses, project.transport.chunks, utilities
+    autoLayout TopBottom
+  }
+  view mutation_lifecycle {
+    title "Typed GitHub mutation lifecycle"
+    include project.commands.mutations, project.milestones, project.github.writes, project.graph, github
+    autoLayout TopBottom
+  }
+}

@@ -1,5 +1,7 @@
 # itree
 
+[Architecture map](ARCHITECTURE.md) — implemented subsystems, source references, diagrams and machine-readable model.
+
 Deterministic traversal layer over GitHub sub-issue trees.
 
 `itree` keeps one ordered issue tree per repository and tells an agent the single next work unit to do.
