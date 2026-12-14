@@ -70,6 +70,17 @@ def test_read_existing_issue_task_records() -> None:
 
 
 
+def test_spec_kit_task_suffix_survives_local_and_qualified_references() -> None:
+    document = _document(TASKS.replace("T001", "T000b"))
+    provider, consumer = document.tasks
+    assert provider.id == "T000b"
+    local, qualified = consumer.prerequisites
+    assert local.task_id == "T000b"
+    assert isinstance(qualified, QualifiedTaskRef)
+    assert qualified.issue_ref.slug == "OWNER/B-REPO#2"
+    assert qualified.task_id == "T000b"
+
+
 def test_plain_markdown_is_not_a_structured_task_document() -> None:
     document = _document("- [ ] T001 plain upstream text\n")
     assert not document.wrapped
