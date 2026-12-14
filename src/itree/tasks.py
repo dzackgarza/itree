@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from .models import (
+    TASK_ID_PATTERN,
     DeclaredOrder,
     EvidenceRef,
     GoalContribution,
@@ -37,7 +38,7 @@ class TaskWireFailure(TaskModel):
 TASK_DOCUMENT_START = "<!-- itree-task-document:v1:start -->\n"
 TASK_DOCUMENT_END = "<!-- itree-task-document:v1:end -->"
 TASK_FIRST_LINE = re.compile(
-    r"^- \[(?P<state>[ x])\] (?P<visible>T[0-9]+) id = (?P<raw>[^\r\n]+)\n$"
+    rf"^- \[(?P<state>[ x])\] (?P<visible>{TASK_ID_PATTERN}) id = (?P<raw>[^\r\n]+)\n$"
 )
 TASK_CONTINUATION_LINE = re.compile(r"^    (?P<name>[a-z]+) = (?P<raw>[^\r\n]+)\n$")
 TASK_CONTINUATION_NAMES = (
@@ -87,11 +88,11 @@ def _prerequisites(
     prerequisites: list[TaskPrerequisite] = []
     for item in value:
         assert isinstance(item, str)
-        if re.fullmatch(r"T[0-9]+", item):
+        if re.fullmatch(TASK_ID_PATTERN, item):
             prerequisites.append(LocalTaskRef(task_id=TaskId(item)))
             continue
         qualified = re.fullmatch(
-            r"(?P<issue>[^/\s]+/[^/\s]+#[1-9][0-9]*):(?P<task>T[0-9]+)", item
+            rf"(?P<issue>[^/\s]+/[^/\s]+#[1-9][0-9]*):(?P<task>{TASK_ID_PATTERN})", item
         )
         if qualified is None:
             return "malformed_ref"
@@ -216,7 +217,7 @@ def _parse_task_item(
     except (ValueError, TypeError, json.JSONDecodeError) as error:
         return _task_failure(source, "unsupported_task_wire", str(error))
     if not isinstance(identifier_value, str) or not re.fullmatch(
-        r"T[0-9]+", identifier_value
+        TASK_ID_PATTERN, identifier_value
     ):
         return _task_failure(source, "missing_id", "task id must be a JSON T... string")
     task_id = TaskId(identifier_value)

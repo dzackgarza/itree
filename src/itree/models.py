@@ -1058,7 +1058,8 @@ class GithubCommit(BaseModel):
 
 IssueNodeId = NewType("IssueNodeId", Annotated[str, Field(min_length=1)])
 AttemptId = NewType("AttemptId", Annotated[str, Field(min_length=1)])
-TaskId = NewType("TaskId", Annotated[str, Field(pattern=r"^T[0-9]+$")])
+TASK_ID_PATTERN = r"T[0-9]+[a-z]?"
+TaskId = NewType("TaskId", Annotated[str, Field(pattern=rf"^{TASK_ID_PATTERN}$")])
 DeclaredOrder = NewType("DeclaredOrder", Annotated[int, Field(ge=0)])
 RequirementId = NewType("RequirementId", Annotated[str, Field(min_length=1)])
 GoalId = NewType("GoalId", Annotated[str, Field(min_length=1)])
