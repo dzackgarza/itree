@@ -31,6 +31,7 @@ if __package__ in (None, ""):
     __package__ = "itree"
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from itree.github import fixture_repo_create_args, verify_fixture_marker
 from itree.models import FixtureState
 
 PIN = "0e80c9679e6f6bfd55e13cbcf193d297c5207117"
@@ -1553,7 +1554,10 @@ def create(root: Path, output: Path) -> None:
     checkout = root / "repo"
     owner = run(["gh", "api", "user", "--jq", ".login"]).stdout.strip()
     slug = f"{owner}/itree-work-package-{os.getpid()}-{time.time_ns()}"
-    run(["gh", "repo", "create", slug, "--private"])
+    run(fixture_repo_create_args(slug))
+    verify_fixture_marker(
+        slug, run(["gh", "repo", "view", slug, "--json", "nameWithOwner,description"]).stdout,
+    )
     run(["gh", "repo", "clone", slug, str(checkout)])
     run(["git", "symbolic-ref", "HEAD", "refs/heads/main"], cwd=checkout)
     run(["git", "config", "user.name", "itree acceptance"], cwd=checkout)

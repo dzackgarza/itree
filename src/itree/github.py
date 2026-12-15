@@ -253,25 +253,46 @@ class GithubIndeterminateError(GithubMutationError):
     """The mutation response was lost, interrupted, or unusable."""
 
 
-def list_repos(owner: str, *, timeout: int = 60) -> tuple[RepoRef, ...]:
-    """List an owner's non-archived, non-fork repos that have >=1 open issue.
+GENERATED_FIXTURE_DESCRIPTION = "itree-generated-fixture: disposable acceptance repository"
+LIVE_TEST_ANCHORS = frozenset({
+    "dzackgarza/itree-e2e-scratch",
+    "dzackgarza/itree-e2e-scratch-foreign",
+})
 
-    ``--source`` excludes forks; ``--no-archived`` excludes archived repos;
-    ``issues.totalCount`` is the open-issue prefilter so empty repos never
-    incur a per-repo graph fetch. Order follows gh's default (pushed-at).
-    """
-    cmd = [
-        "gh",
-        "repo",
-        "list",
-        owner,
-        "--source",
-        "--no-archived",
-        "--limit",
-        "1000",
-        "--json",
-        "name,issues",
+
+def fixture_repo_create_args(slug: str) -> list[str]:
+    """Mark a disposable acceptance repository in the native creation request."""
+    return ["gh", "repo", "create", slug, "--private", "--description", GENERATED_FIXTURE_DESCRIPTION]
+
+
+def verify_fixture_marker(slug: str, response: str) -> None:
+    """Require GitHub's readback to identify the new repository and its purpose."""
+    record = _object(json.loads(response), "fixture repository readback")
+    identity = record.get("nameWithOwner")
+    if (
+        not isinstance(identity, str)
+        or identity.casefold() != slug.casefold()
+        or record.get("description") != GENERATED_FIXTURE_DESCRIPTION
+    ):
+        raise RuntimeError(f"GitHub fixture marker verification failed for {slug}: {record!r}")
+
+
+def maintenance_candidates(owner: str, payload: list[JsonObject]) -> list[JsonObject]:
+    """Exclude positively identified fixtures only, including permanent test anchors."""
+    return [
+        record for record in payload
+        if record.get("description") != GENERATED_FIXTURE_DESCRIPTION
+        and f"{owner}/{_string(record['name'], 'repository name')}".casefold() not in LIVE_TEST_ANCHORS
     ]
+
+
+def _repo_list_payload(
+    owner: str, *, fields: str, source_only: bool, timeout: int,
+) -> list[JsonObject]:
+    cmd = ["gh", "repo", "list", owner]
+    if source_only:
+        cmd.append("--source")
+    cmd.extend(["--no-archived", "--limit", "1000", "--json", fields])
     try:
         proc = subprocess.run(
             cmd, text=True, capture_output=True, check=False, timeout=timeout
@@ -284,7 +305,35 @@ def list_repos(owner: str, *, timeout: int = 60) -> tuple[RepoRef, ...]:
         raise RuntimeError(
             f"gh repo list failed: {proc.stderr.strip() or proc.stdout.strip()}"
         )
-    return issue_bearing_repos(owner, json.loads(proc.stdout))
+    return json.loads(proc.stdout)
+
+
+def list_repos(
+    owner: str, *, timeout: int = 60, maintenance: bool = False,
+) -> tuple[RepoRef, ...]:
+    """List non-archived, non-fork repos with >=1 open issue.
+
+    Only explicitly requested routine maintenance excludes test repositories.
+    Ordinary issue-tree scans retain their original repository domain.
+    """
+    payload = _repo_list_payload(
+        owner, fields="name,issues,description" if maintenance else "name,issues",
+        source_only=True, timeout=timeout,
+    )
+    if maintenance:
+        payload = maintenance_candidates(owner, payload)
+    return issue_bearing_repos(owner, payload)
+
+
+def list_maintenance_repos(owner: str, *, timeout: int = 60) -> tuple[RepoRef, ...]:
+    """List non-archived owned maintenance candidates, regardless of issue count."""
+    payload = _repo_list_payload(
+        owner, fields="name,description", source_only=False, timeout=timeout,
+    )
+    return tuple(
+        RepoRef(owner=owner, repo=_string(record["name"], "repository name"))
+        for record in maintenance_candidates(owner, payload)
+    )
 
 
 def issue_bearing_repos(owner: str, payload: list[JsonObject]) -> tuple[RepoRef, ...]:

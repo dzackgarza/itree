@@ -220,3 +220,21 @@ def test_live_list_repos_includes_the_disposable_repo() -> None:
     """The real gh repo-listing boundary surfaces the integration repo."""
     refs = list_repos("dzackgarza")
     assert RepoRef(owner="dzackgarza", repo="itree-e2e-scratch") in refs
+
+
+def test_live_maintenance_selection_excludes_only_known_fixtures() -> None:
+    """The maintenance command uses the real GitHub repository catalog."""
+    import json
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "-m", "itree", "maintenance-repos", "dzackgarza", "--json"],
+        text=True, capture_output=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    candidates = json.loads(result.stdout)
+    assert "dzackgarza/itree" in candidates
+    assert "dzackgarza/itree-e2e-scratch" not in candidates
+    assert "dzackgarza/itree-e2e-scratch-foreign" not in candidates
+    assert RepoRef(owner="dzackgarza", repo="itree-e2e-scratch") in list_repos("dzackgarza")

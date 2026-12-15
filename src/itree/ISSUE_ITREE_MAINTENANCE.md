@@ -12,6 +12,12 @@
 
 ## Context
 
+For routine account-wide discovery, use `itree scan OWNER --maintenance` or
+`itree maintenance-repos OWNER --json` for repository candidates. These omit
+explicitly marked acceptance fixtures and the two permanent scratch anchors,
+not unmarked lookalikes. This does not change direct `doctor` or `next` calls
+for a specifically requested repository, and does not authorize archival.
+
 `itree` owns one ordered GitHub issue tree per repository.
 The root ledger anchors the traversal domain.
 Work units are PR-sized leaves.

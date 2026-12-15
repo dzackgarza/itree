@@ -22,6 +22,8 @@ import pytest
 import yaml
 from pydantic import JsonValue
 
+from itree.github import fixture_repo_create_args, verify_fixture_marker
+
 SOURCE = Path(__file__).resolve().parents[1]
 TYPE_FIXTURE = SOURCE / "tests" / "fixtures" / "harness_types" / "invalid.py"
 MARKER_SIZE = 16_384
@@ -171,7 +173,7 @@ def fixture() -> Iterator[HarnessFixture]:
         checkout = parent / "fixture"
         checkout.mkdir()
         _execute(
-            placeholder, "repo-create", ["gh", "repo", "create", repo_name, "--private"]
+            placeholder, "repo-create", fixture_repo_create_args(repo)
         )
         stack.callback(
             lambda: subprocess.run(
@@ -180,6 +182,10 @@ def fixture() -> Iterator[HarnessFixture]:
                 capture_output=True,
                 timeout=120,
             )
+        )
+        verify_fixture_marker(
+            repo,
+            _execute(placeholder, "repo-marker", ["gh", "repo", "view", repo, "--json", "nameWithOwner,description"]).stdout,
         )
         for relative, content in {
             "AGENTS.md": text_block("AGENTS", 0, 1_000),
