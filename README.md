@@ -191,6 +191,23 @@ Recovery starts by rereading live GitHub state.
 | `triage` | Repair orphans one at a time | `itree triage owner/repo` |
 | `doctor` | Check tree health and invariants | `itree doctor owner/repo` |
 | `scan` | Account-wide health, one line per repo | `itree scan owner` |
+| `maintenance-repos` | Routine-maintenance candidate repositories | `itree maintenance-repos owner --json` |
+
+For routine account-wide maintenance, use `itree maintenance-repos OWNER` (one
+qualified repository name per line) or `itree maintenance-repos OWNER --json`
+(a JSON array of names). This lists non-archived owned repositories, including
+forks and projects without open issues. It omits repositories whose native
+GitHub description is exactly `itree-generated-fixture: disposable acceptance repository`
+and the two persistent test anchors `dzackgarza/itree-e2e-scratch` and
+`dzackgarza/itree-e2e-scratch-foreign`. New work-package and harness fixtures
+set and verify this description at creation. A fixture-like name alone never
+excludes a repository.
+
+`itree scan OWNER --maintenance` uses the same exclusion within the normal
+scan's non-fork, open-issue scope. Ordinary `scan`, direct repository commands,
+issue readiness, and access to the scratch anchors are unchanged. Selection is
+read-only: it neither archives nor deletes repositories and is not an activity
+or write-permission check. Apply your maintenance task's own eligibility rules.
 
 ### Terminal
 

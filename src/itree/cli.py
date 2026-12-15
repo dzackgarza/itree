@@ -27,6 +27,7 @@ from .harness_work import (
 from .github import (
     GithubApi,
     JsonObject,
+    list_maintenance_repos,
     list_repos,
     resolve_routed_owner,
     settle_parent,
@@ -1509,22 +1510,43 @@ def scan_payload(
 
 
 @app.command(group="Diagnostic")
+def maintenance_repos(
+    owner: Annotated[str, Parameter(help="GitHub account login to list")],
+    *,
+    as_json: Annotated[bool, Parameter(name="--json")] = False,
+) -> None:
+    """List owned non-archived repository candidates for routine maintenance."""
+    try:
+        slugs = [repo.slug for repo in list_maintenance_repos(owner)]
+    except Exception as e:
+        print(f"Error listing repos for {owner}: {e}", file=sys.stderr)
+        sys.exit(3)
+    if as_json:
+        print(json.dumps(slugs, indent=2))
+    else:
+        for slug in slugs:
+            print(slug)
+
+
+@app.command(group="Diagnostic")
 def scan(
     owner: Annotated[str, Parameter(help="GitHub account login to scan")],
     *,
     as_json: Annotated[bool, Parameter(name="--json")] = False,
+    maintenance: Annotated[bool, Parameter(help="Exclude generated fixtures and permanent test anchors")] = False,
 ) -> None:
     """Account-wide health scan: one line per issue-bearing repo.
 
     Lists the owner's non-archived, non-fork repos with at least one open
     issue, fetches each issue tree, and prints open count, root status,
     error count, and next work unit, with a footer naming the worst repos.
+    --maintenance restricts the scan to routine-maintenance candidates.
 
     Example:
         $ itree scan owner
     """
     try:
-        repos = list_repos(owner)
+        repos = list_repos(owner, maintenance=maintenance)
     except Exception as e:
         print(f"Error listing repos for {owner}: {e}", file=sys.stderr)
         sys.exit(3)
