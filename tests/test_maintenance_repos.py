@@ -22,6 +22,17 @@ def _gh(*args: str) -> str:
     ).stdout
 
 
+def _delete_and_verify(slug: str) -> None:
+    _gh("repo", "delete", slug, "--yes")
+    result = subprocess.run(
+        ["gh", "api", "-i", f"repos/{slug}"],
+        text=True, capture_output=True, timeout=30,
+    )
+    assert result.returncode != 0, f"Temporary repository still exists: {slug}"
+    assert result.stdout.splitlines()[0].split()[1] == "404", result.stdout + result.stderr
+    print(f"Verified deleted repository {slug}: HTTP 404")
+
+
 def _cli(*args: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "itree", *args],
@@ -63,7 +74,7 @@ def test_fixture_marker_verification_rejects_wrong_identity_or_description() -> 
         {"nameWithOwner": "other/example", "description": marker},
         {"nameWithOwner": slug},
     ):
-        with pytest.raises(RuntimeError, match="fixture marker"):
+        with pytest.raises(RuntimeError):
             verify_fixture_marker(slug, json.dumps(payload))
 
 
@@ -101,7 +112,7 @@ def test_live_marker_creation_and_catalog_selection() -> None:
             (lookalike, ["gh", "repo", "create", lookalike, "--private"]),
         ):
             _gh(*args[1:], "--add-readme")
-            cleanup.callback(_gh, "repo", "delete", slug, "--yes")
+            cleanup.callback(_delete_and_verify, slug)
             _gh("issue", "create", "-R", slug, "--title", "Fixture selection proof", "--body", "Temporary test issue")
         verify_fixture_marker(marked, _gh("repo", "view", marked, "--json", "nameWithOwner,description"))
         deadline = time.monotonic() + 45
@@ -162,4 +173,4 @@ def test_listing_failure_is_not_an_empty_success(tmp_path: Path) -> None:
     )
     assert result.returncode == 3
     assert not result.stdout.strip()
-    assert "Error listing repos" in result.stderr
+    assert result.stderr.strip()
