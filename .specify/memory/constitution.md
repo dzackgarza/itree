@@ -105,6 +105,10 @@ timing problem, record cost per call, call count, total cost, priority, proposed
 and measured cost after the change before selecting another optimization. Record
 GitHub operations and their outcomes without exposing credentials.
 
+The [feedback-loop specification](../../specs/000-feedback-loop/spec.md) names the
+command for each of these obligations, its bound, where its timing is kept, and which
+obligations the current commands do not yet meet.
+
 ## Governance
 
 The maintainer approves changes to the north-star agenda. For an amendment, identify
@@ -131,4 +135,8 @@ The 2026-12-02 [agent-owned planning amendment](https://github.com/dzackgarza/it
 assigns semantic reconciliation to agents under Principle V. The issue remains the
 single current work package; native issue and task ordering are unchanged.
 
-**Version**: 4.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02
+The 2026-12-16 clarification links "Tests and measurements" to the feedback-loop
+specification required by the shared Spec Kit constitution defaults; the obligations are
+unchanged.
+
+**Version**: 4.0.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-16

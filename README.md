@@ -284,6 +284,8 @@ The focused runner enforces a 60-second process bound, prevents overlapping test
 in the same repository, and prints the retained full log and native JUnit report paths.
 It does not install dependencies. `just test-ci` retains complete acceptance for the
 milestone or CI; commit and push recipes report syntax checks separately from tests.
+The [feedback-loop specification](specs/000-feedback-loop/spec.md) records each
+test command, its bound, where its timing is kept, and the obligations not yet met.
 
 Pytest creates the live work-package fixture only when the final selected fixture
 closure requires it. Pure cases, collection-only invocations, and deselected live
