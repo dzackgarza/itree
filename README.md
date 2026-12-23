@@ -293,3 +293,8 @@ coordination, remote verification, and verified cleanup; idle workers do not blo
 pure focused case.
 Controller and fixture scratch directories use the system temporary directory and
 honor `TMPDIR`.
+
+The canonical remediation requirements for the work-package fixture transaction
+engine removal and the work-package/native-harness test-count reduction are
+[specification 002](specs/002-work-package-fixture-engine-removal/spec.md) and
+[specification 003](specs/003-work-package-test-reduction/spec.md).

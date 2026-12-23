@@ -1,6 +1,17 @@
 # Live work-package acceptance fixture
 
-`setup.py` creates one private, disposable GitHub repository and records its exact live inputs in a JSON file outside the source checkout. It separates repository creation from cloning, explicitly creates the initial `main` branch, and verifies the remote repository, governing file, and selected issue before returning.
+`setup.py` creates one private, disposable GitHub repository with the native
+description `itree-generated-fixture: disposable acceptance repository`, verifies
+the repository identity and description read back from GitHub before populating it,
+and records its exact live inputs in a JSON file outside the source checkout. It
+separates repository creation from cloning, explicitly creates the initial `main`
+branch, and verifies the remote repository, governing file, and selected issue
+before returning.
+
+This current resume/journal/pacing implementation is the baseline removed by
+[specification 002](../../../specs/002-work-package-fixture-engine-removal/spec.md);
+the maintained test-surface target is
+[specification 003](../../../specs/003-work-package-test-reduction/spec.md).
 
 Create a fixture with Python 3.14, `uv`, `git`, `trash`, and an authenticated `gh`:
 
